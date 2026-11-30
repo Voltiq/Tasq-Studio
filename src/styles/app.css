@@ -1226,3 +1226,23 @@ body {
     grid-template-columns: 13rem minmax(0, 1fr);
   }
 }
+
+.conn-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.conn-table th {
+  color: var(--text-subtlest);
+  font-weight: var(--font-weight-medium);
+  text-align: left;
+  padding: 2px 6px 4px 0;
+}
+
+.conn-table td {
+  padding: 3px 6px 3px 0;
+  border-top: 1px solid var(--line);
+  overflow-wrap: anywhere;
+}

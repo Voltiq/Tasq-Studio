@@ -8,7 +8,7 @@ import { t } from "../lib/i18n";
 import { displayName } from "../lib/processes";
 import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
-import { D, FLAG_SUSPENDED, type Proc } from "../lib/types";
+import { D, FLAG_SUSPENDED, type Connection, type Proc } from "../lib/types";
 import { Graph } from "./Graph";
 import { ProcIcon } from "./ProcIcon";
 import { Button, IconButton } from "./ui/Button";
@@ -46,6 +46,7 @@ export function PropertiesPanel({
   if (p) last.current = p;
   const shown = p ?? last.current;
   const [cmd, setCmd] = useState<string | null>(null);
+  const [conns, setConns] = useState<Connection[] | null>(null);
   const hist = useRef({ pid: -1, cpu: [] as number[], mem: [] as number[], seen: -1 });
 
   useEffect(() => {
@@ -55,6 +56,22 @@ export function PropertiesPanel({
       .then((x) => setCmd(x.commandLine))
       .catch(() => setCmd(null));
   }, [pid, started]);
+
+  // Its connections, refreshed every few seconds while the panel is open.
+  useEffect(() => {
+    let live = true;
+    const load = () =>
+      api
+        .connections(pid)
+        .then((c) => live && setConns(c))
+        .catch(() => live && setConns([]));
+    load();
+    const timer = window.setInterval(load, 3000);
+    return () => {
+      live = false;
+      window.clearInterval(timer);
+    };
+  }, [pid]);
 
   // A minute of this process's CPU and memory, from when the panel opened.
   const h = hist.current;
@@ -185,6 +202,32 @@ export function PropertiesPanel({
             ))}
           </dl>
         </section>
+        {conns && conns.length > 0 && (
+          <section className="props-section">
+            <h3 className="eyebrow">{t("Network connections ({0})", conns.length)}</h3>
+            <table className="conn-table">
+              <thead>
+                <tr>
+                  <th>{t("Protocol")}</th>
+                  <th>{t("Local")}</th>
+                  <th>{t("Remote")}</th>
+                  <th>{t("State")}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {conns.slice(0, 50).map((c, i) => (
+                  <tr key={i}>
+                    <td>{c.protocol}</td>
+                    <td>{c.local}</td>
+                    <td>{c.remote || "–"}</td>
+                    <td>{c.state ? t(c.state) : ""}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {conns.length > 50 && <p className="props-note">{t("and {0} more", conns.length - 50)}</p>}
+          </section>
+        )}
         {children.length > 0 && (
           <section className="props-section">
             <h3 className="eyebrow">{t("Started by it ({0})", children.length)}</h3>

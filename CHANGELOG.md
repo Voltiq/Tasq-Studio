@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.5.0 — 2026-11-30
+
+### Added
+- **Network per process**: data sent and received per second, from the kernel's network events (the
+  `Microsoft-Windows-Kernel-Network` provider, as Task Manager and Resource Monitor use). Windows only allows
+  this as administrator; otherwise the column shows a dash and its tooltip says why. The event session is
+  stopped when Tasq Studio closes.
+- **Connections** in a process's properties: its TCP and UDP connections and listening ports, IPv4 and
+  IPv6, refreshed every few seconds (no administrator rights needed).
+
+### Changed
+- The Disk column says what it counts: reads and writes of files and devices, including reads served
+  from the cache.
+
 ## 0.4.0 — 2026-11-30
 
 ### Added

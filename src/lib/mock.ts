@@ -197,7 +197,7 @@ function machine(): Machine {
     memoryForm: "Row of chips",
     hardwareReserved: 0.7 * GB,
     elevated: false,
-    netPerProcess: false,
+    netPerProcess: true,
     disks: [
       { id: "0", index: 0, letters: "C:", model: "Samsung SSD 990 PRO 1TB", kind: "SSD (NVMe)", size: 1000 * 1e9, system: true, pageFile: true },
       { id: "1", index: 1, letters: "D:", model: "WD Blue SN580 2TB", kind: "SSD (NVMe)", size: 2000 * 1e9, system: false, pageFile: false },
@@ -423,6 +423,16 @@ export function installMockBackend() {
     },
     program_icons: ({ paths }) => paths.map(() => null),
     hardware: () => ({ disks: m.disks, nets: m.nets, gpus: m.gpus }),
+    connections: ({ pid }) => {
+      const p = procs.find((x) => x.s.pid === pid);
+      if (!p || !p.net) return [];
+      return [
+        { protocol: "TCP", local: "192.168.1.24:53122", remote: "142.250.185.78:443", state: "Established", pid },
+        { protocol: "TCP", local: "192.168.1.24:53140", remote: "151.101.1.140:443", state: "Established", pid },
+        { protocol: "UDP", local: "0.0.0.0:5353", remote: "", state: "", pid },
+        { protocol: "TCPv6", local: "[::]:7680", remote: "", state: "Listening", pid },
+      ];
+    },
     relaunch_as_admin: () => {
       throw "Not available in the browser preview";
     },

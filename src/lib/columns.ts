@@ -5,6 +5,12 @@ import { t } from "./i18n";
 import type { Agg } from "./processes";
 import { D, FLAG_ECO, FLAG_HUNG, FLAG_SUSPENDED, type Proc } from "./types";
 
+/** Network per process needs administrator rights; without them the column shows a dash. */
+let netAvailable = true;
+export function setNetAvailable(v: boolean) {
+  netAvailable = v;
+}
+
 export type HeatKind = "cpu" | "mem" | "disk" | "net" | "gpu";
 
 export interface Column {
@@ -124,7 +130,7 @@ export const COLUMNS: Column[] = [
     numeric: true,
     width: 96,
     value: (_, a) => a.net,
-    text: (_, a) => f.bits(a.net),
+    text: (_, a) => (netAvailable ? f.bits(a.net) : "–"),
     heat: "net",
     descFirst: true,
   },

@@ -75,10 +75,10 @@ under 0.3 % of one core at the default 1 s refresh.
 - [x] GPU page in Performance: utilisation per engine type, dedicated and shared memory graphs
 
 ## v0.5 — Disk and network per process
-- [ ] Per-process disk: read + write rate from the I/O counters (labelled honestly: files and devices)
-- [ ] Per-process network: ETW `Microsoft-Windows-Kernel-Network` session (as administrator); without
+- [x] Per-process disk: read + write rate from the I/O counters (labelled honestly: files and devices)
+- [x] Per-process network: ETW `Microsoft-Windows-Kernel-Network` session (as administrator); without
       admin the column explains why it's empty and offers to restart elevated
-- [ ] Network connections per process (TCP / UDP tables): local and remote address, state
+- [x] Network connections per process (TCP / UDP tables): local and remote address, state
 
 ## v0.6 — Startup apps, services, users
 - [ ] Startup apps: registry Run keys (user and machine, 32- and 64-bit) and Startup folders, with publisher,

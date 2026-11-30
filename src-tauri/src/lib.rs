@@ -1,6 +1,7 @@
 //! Tasq Studio: the Tauri commands the interface calls, and start-up.
 
 mod actions;
+mod conns;
 mod etw;
 mod gpu;
 mod icons;
@@ -39,7 +40,15 @@ fn subscribe(app: State<App>, on_tick: Channel<Tick>) -> system::Machine {
     *shared.sink.lock() = Some(Box::new(move |t: Tick| on_tick.send(t).is_ok()));
     shared.control.force_full.store(true, Ordering::Relaxed);
     shared.control.sample_now();
-    shared.machine.clone()
+    let mut m = shared.machine.clone();
+    m.net_per_process = shared.net_per_process.load(Ordering::Relaxed);
+    m
+}
+
+/// Network connections and listening ports, of one process or all. Off the main thread.
+#[tauri::command]
+async fn connections(pid: Option<u32>) -> Vec<conns::Connection> {
+    conns::list(pid)
 }
 
 /// Milliseconds between samples; 0 pauses.
@@ -233,7 +242,14 @@ pub fn run() {
             relaunch_as_admin,
             program_icons,
             hardware,
+            connections,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running tauri application");
+        .build(tauri::generate_context!())
+        .expect("error while building tauri application")
+        .run(|_, event| {
+            if let tauri::RunEvent::Exit = event {
+                // Windows keeps an event session running after its owner exits; stop it.
+                etw::stop();
+            }
+        });
 }

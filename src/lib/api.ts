@@ -2,7 +2,8 @@
 
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { store } from "./store";
-import type { Machine, Tick } from "./types";
+import { setNetAvailable } from "./columns";
+import type { Connection, Machine, Tick } from "./types";
 
 let channel: Channel<Tick> | null = null;
 
@@ -11,8 +12,11 @@ export async function connect(): Promise<void> {
   channel = new Channel<Tick>();
   channel.onmessage = (tick) => store.apply(tick);
   const machine = await invoke<Machine>("subscribe", { onTick: channel });
+  setNetAvailable(machine.netPerProcess);
   store.setMachine(machine);
 }
+
+export const connections = (pid: number | null) => invoke<Connection[]>("connections", { pid });
 
 export const setIntervalMs = (ms: number) => invoke<void>("set_interval", { ms });
 export const setView = (processes: boolean) => invoke<void>("set_view", { processes });

@@ -139,6 +139,8 @@ pub struct Shared {
     /// The newest snapshot, for actions that need the whole tree (end process tree).
     pub latest: Mutex<Vec<RawProc>>,
     pub observers: Mutex<Vec<Box<dyn FnMut(&Observation) + Send>>>,
+    /// The network event session started (it needs administrator rights).
+    pub net_per_process: AtomicBool,
 }
 
 /// One tick, as alert rules and usage history see it.
@@ -162,6 +164,7 @@ pub fn start() -> Arc<Shared> {
         machine: system::machine(),
         latest: Mutex::new(Vec::new()),
         observers: Mutex::new(Vec::new()),
+        net_per_process: AtomicBool::new(false),
     });
     let s = shared.clone();
     std::thread::Builder::new()
@@ -192,6 +195,8 @@ pub struct Sampler {
 impl Sampler {
     pub fn new(shared: Arc<Shared>) -> Self {
         let logical = shared.machine.logical.max(1) as usize;
+        let etw = crate::etw::NetTrace::start();
+        shared.net_per_process.store(etw.running, Ordering::Relaxed);
         Self {
             shared,
             snap: Snapshotter::default(),
@@ -207,7 +212,7 @@ impl Sampler {
             perf: crate::perf::Perf::new(),
             net: Default::default(),
             gpu: crate::gpu::Gpu::new(),
-            etw: crate::etw::NetTrace::start(),
+            etw,
         }
     }
 
@@ -482,6 +487,7 @@ mod tests {
             machine: system::machine(),
             latest: Mutex::new(Vec::new()),
             observers: Mutex::new(Vec::new()),
+            net_per_process: AtomicBool::new(false),
         })
     }
 

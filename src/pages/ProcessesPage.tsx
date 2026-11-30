@@ -70,7 +70,8 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
       memory: m.total ? f.percent(((m.total - m.available) / m.total) * 100) : "",
     };
     if (s.disks.length) out.disk = f.percent(Math.max(...s.disks.map((d) => d.active)));
-    if (s.nets.length && store.machine) {
+    if (store.machine && !store.machine.netPerProcess) out.network = "–";
+    else if (s.nets.length && store.machine) {
       const speed = store.machine.nets.reduce((a, n) => a + n.linkSpeed, 0);
       const used = s.nets.reduce((a, n) => a + n.sent + n.received, 0) * 8;
       out.network = speed ? f.percent((used / speed) * 100) : "";
