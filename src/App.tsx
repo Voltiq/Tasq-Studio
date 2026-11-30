@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Moon, Pause, Play, RefreshCw, Sun, SunMoon } from "lucide-react";
+import { Moon, Pause, Play, RefreshCw, ShieldCheck, Sun, SunMoon } from "lucide-react";
 import * as api from "./lib/api";
 import * as f from "./lib/format";
 import { t } from "./lib/i18n";
@@ -136,7 +136,24 @@ export default function App() {
       <TitleBar
         location={PAGE_INFO[page].label()}
         elevated={!!store.machine?.elevated}
-        extra={<IconButton icon={ThemeIcon} label={themeLabel} spacing="compact" className="titlebar-tool" onClick={() => setThemePref(nextTheme[themePref])} />}
+        extra={
+          <>
+            {store.machine && !store.machine.elevated && (
+              <IconButton
+                icon={ShieldCheck}
+                label={t("Restart as administrator: see and manage every process")}
+                spacing="compact"
+                className="titlebar-tool"
+                onClick={() =>
+                  void api.relaunchAsAdmin().catch((e) =>
+                    toast({ kind: "error", title: t("Still running without administrator rights"), description: api.errorText(e) }),
+                  )
+                }
+              />
+            )}
+            <IconButton icon={ThemeIcon} label={themeLabel} spacing="compact" className="titlebar-tool" onClick={() => setThemePref(nextTheme[themePref])} />
+          </>
+        }
       />
       <div className="shell">
         <Nav page={page} onPage={setPage} onSettings={() => setSettings(true)} compact={compact} onCompact={setCompact} />

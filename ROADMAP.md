@@ -44,17 +44,17 @@ state takes **2.6 ms** on the sampler thread (`cargo test --release sample_cost 
 under 0.3 % of one core at the default 1 s refresh.
 
 ## v0.2 — Process tree and actions
-- [ ] Tree view: children under their parent (start-time checked, so an orphan whose parent PID was reused
+- [x] Tree view: children under their parent (start-time checked, so an orphan whose parent PID was reused
       is not adopted); expand / collapse, expand all; tree rows sum their children's CPU and memory
-- [ ] Grouping like Task Manager: Apps (a visible window), Background processes, Windows processes
-- [ ] Status: Suspended (every thread suspended), Not responding (hung window), Efficiency mode
-- [ ] Process icons from each executable, cached per path
-- [ ] Context menu: End task, End process tree, Suspend / Resume, Efficiency mode, Set priority, Set
+- [x] Grouping like Task Manager: Apps (a visible window), Background processes, Windows processes
+- [x] Status: Suspended (every thread suspended), Not responding (hung window), Efficiency mode
+- [x] Process icons from each executable, cached per path
+- [x] Context menu: End task, End process tree, Suspend / Resume, Efficiency mode, Set priority, Set
       affinity (per logical processor), Open file location, Copy details, Properties
-- [ ] Properties panel: path, command line, user, start time and running time, parent, priority, threads,
+- [x] Properties panel: path, command line, user, start time and running time, parent, priority, threads,
       handles, memory breakdown, I/O totals, architecture, elevation
-- [ ] Ending protected Windows processes (csrss, wininit, smss, lsass, services…) needs a second confirmation
-- [ ] Run new task (`Ctrl+N`), optionally as administrator; "Restart as administrator" for full access
+- [x] Ending protected Windows processes (csrss, wininit, smss, lsass, services…) needs a second confirmation
+- [x] Run new task (`Ctrl+N`), optionally as administrator; "Restart as administrator" for full access
 
 ## v0.3 — Performance graphs
 - [ ] CPU: overall graph, one small graph per logical processor (toggle), speed, base speed, sockets / cores

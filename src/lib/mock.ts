@@ -421,6 +421,7 @@ export function installMockBackend() {
     run_task: ({ command }) => {
       if (!command.trim()) throw "Type the name of a program, folder, document or website.";
     },
+    program_icons: ({ paths }) => paths.map(() => null),
     relaunch_as_admin: () => {
       throw "Not available in the browser preview";
     },

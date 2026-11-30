@@ -1,34 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CircleX, ListTree, Rows3, Search, SquareTerminal, X, LayoutList } from "lucide-react";
+import { CircleX, Copy, Cpu, FolderOpen, Gauge, Globe, Info, Leaf, ListTree, Pause, Play, Rows3, Search, SquareTerminal, X, LayoutList } from "lucide-react";
+import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import * as api from "../lib/api";
 import { COLUMN_BY_ID, type Column } from "../lib/columns";
 import * as f from "../lib/format";
 import { t } from "../lib/i18n";
-import { buildRows, displayName, groupMembers, type Row, type ViewMode } from "../lib/processes";
+import { buildRows, displayName, groupMembers, parentOf, type Row, type ViewMode } from "../lib/processes";
 import type { Prefs } from "../lib/settings";
 import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
-import { D, type Proc } from "../lib/types";
+import { D, FLAG_ECO, FLAG_SUSPENDED, type Proc } from "../lib/types";
 import { cx, isEditableTarget } from "../lib/utils";
 import { ProcessTable } from "../components/ProcessTable";
 import { Button } from "../components/ui/Button";
 import type { MenuItem, MenuRequest } from "../components/ui/Menu";
 import { EndDialog, type EndRequest } from "../components/EndDialog";
 import { RunDialog } from "../components/RunDialog";
+import { AffinityDialog } from "../components/AffinityDialog";
+import { copyText, PropertiesPanel } from "../components/PropertiesPanel";
 
 export interface ProcessesPageProps {
   prefs: Prefs;
   setPrefs: (p: Partial<Prefs>) => void;
   openMenu: (m: MenuRequest) => void;
-  /** Extra items for a process's context menu (properties, priority…), from later milestones. */
-  extraMenu?: (p: Proc, row: Row) => MenuItem[];
-  onOpen?: (p: Proc) => void;
   focusSearch: number;
   /** Bumped by Ctrl+N. */
   runRequest: number;
 }
 
-export function ProcessesPage({ prefs, setPrefs, openMenu, extraMenu, onOpen, focusSearch, runRequest }: ProcessesPageProps) {
+export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runRequest }: ProcessesPageProps) {
   const store = useStore();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -36,6 +36,8 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, extraMenu, onOpen, fo
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [ending, setEnding] = useState<EndRequest | null>(null);
   const [running, setRunning] = useState(false);
+  const [props, setProps] = useState<{ pid: number; started: number } | null>(null);
+  const [affinity, setAffinity] = useState<Proc | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
   const tableWrap = useRef<HTMLDivElement>(null);
 
@@ -156,26 +158,126 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, extraMenu, onOpen, fo
     }
   }
 
+  async function act(what: string, fn: () => Promise<unknown>, p: Proc) {
+    try {
+      await fn();
+    } catch (e) {
+      toast({ kind: "error", title: t("Couldn't {0} {1}", what, displayName(p)), description: api.errorText(e) });
+    }
+  }
+
+  const priorityMenu = useCallback(
+    (p: Proc, x: number, y: number) => {
+      const current = p.d[D.priority];
+      const levels: [api.PriorityName, string, number][] = [
+        ["realtime", t("Realtime"), 24],
+        ["high", t("High"), 13],
+        ["aboveNormal", t("Above normal"), 10],
+        ["normal", t("Normal"), 8],
+        ["belowNormal", t("Below normal"), 6],
+        ["idle", t("Low"), 4],
+      ];
+      openMenu({
+        x,
+        y,
+        items: [
+          { type: "heading", label: t("Priority of {0}", displayName(p)) },
+          ...levels.map(([name, label, base]) => ({
+            label,
+            checked: current === base,
+            onSelect: () => void act(t("change the priority of"), () => api.setPriority(p.pid, p.started, name), p),
+          })),
+        ],
+      });
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [openMenu],
+  );
+
   const onMenu = useCallback(
     (r: Row, x: number, y: number) => {
       const p = r.proc;
       if (!p) return;
+      const flags = p.d[D.flags];
+      const suspended = (flags & FLAG_SUSPENDED) !== 0;
+      const eco = (flags & FLAG_ECO) !== 0;
       const items: MenuItem[] = [
         { label: t("End task"), icon: CircleX, shortcut: "Del", danger: true, onSelect: () => askEnd(r, false) },
         { label: t("End process tree"), shortcut: "Shift+Del", danger: true, onSelect: () => askEnd(r, true) },
-        ...(extraMenu ? extraMenu(p, r) : []),
+        { type: "separator" },
+        {
+          label: suspended ? t("Resume") : t("Suspend"),
+          icon: suspended ? Play : Pause,
+          onSelect: () => void act(suspended ? t("resume") : t("suspend"), () => api.suspendProcess(p.pid, p.started, suspended), p),
+        },
+        {
+          label: t("Efficiency mode"),
+          icon: Leaf,
+          checked: eco,
+          onSelect: () => void act(t("change efficiency mode of"), () => api.setEfficiency(p.pid, p.started, !eco), p),
+        },
+        { label: t("Set priority…"), icon: Gauge, onSelect: () => window.setTimeout(() => priorityMenu(p, x, y), 0) },
+        { label: t("Set affinity…"), icon: Cpu, onSelect: () => setAffinity(p) },
+        { type: "separator" },
+        { label: t("Open file location"), icon: FolderOpen, disabled: !p.path, onSelect: () => void revealItemInDir(p.path).catch(() => {}) },
+        {
+          label: t("Copy details"),
+          icon: Copy,
+          onSelect: () => copyText(`${displayName(p)}\t${p.name}\tPID ${p.pid}\t${p.path}`, t("details")),
+        },
+        {
+          label: t("Search online"),
+          icon: Globe,
+          onSelect: () => void openUrl(`https://www.bing.com/search?q=${encodeURIComponent(`${p.name} ${p.description}`.trim())}`).catch(() => {}),
+        },
+        { type: "separator" },
+        { label: t("Properties"), icon: Info, shortcut: "Enter", onSelect: () => setProps({ pid: p.pid, started: p.started }) },
       ];
       openMenu({ items, x, y });
     },
-    [askEnd, extraMenu, openMenu],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [askEnd, openMenu, priorityMenu],
   );
 
   const onOpenRow = useCallback(
     (r: Row) => {
-      if (r.proc && onOpen) onOpen(r.proc);
+      if (r.proc) setProps({ pid: r.proc.pid, started: r.proc.started });
       else if (r.hasChildren) toggle(r.key);
     },
-    [onOpen, toggle],
+    [toggle],
+  );
+
+  /** Selects a process, opening whatever group or tree branch hides it. */
+  const reveal = useCallback(
+    (pid: number) => {
+      const target = store.procs.get(pid);
+      if (!target) return;
+      const chain: Proc[] = [target];
+      for (let p = parentOf(target, store.procs); p && chain.length < 64; p = parentOf(p, store.procs)) chain.unshift(p);
+      if (prefs.viewMode === "tree") {
+        const keys = chain.map((_, i) => "t/" + chain.slice(0, i + 1).map((c) => c.pid).join("/"));
+        setCollapsed((old) => new Set([...old].filter((k) => !keys.includes(k))));
+        setSelected(keys[keys.length - 1]);
+      } else if (prefs.viewMode === "list") {
+        setSelected(`p${pid}`);
+      } else {
+        // The group root: the furthest ancestor running the same program.
+        let root = target;
+        for (let i = chain.length - 2; i >= 0; i--) {
+          if ((chain[i].path || chain[i].name).toLowerCase() === (root.path || root.name).toLowerCase()) root = chain[i];
+          else break;
+        }
+        const rootRow = rows.find((r) => r.proc?.pid === root.pid && r.depth === 0);
+        if (!rootRow) return;
+        if (root.pid === pid) setSelected(rootRow.key);
+        else {
+          setExpanded((old) => new Set([...old, rootRow.key]));
+          setSelected(`${rootRow.key}/${pid}`);
+        }
+      }
+      setProps({ pid, started: target.started });
+    },
+    [prefs.viewMode, rows, store.procs],
   );
 
   const onKey = useCallback(
@@ -266,6 +368,7 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, extraMenu, onOpen, fo
           </Button>
         </div>
       </div>
+      <div className={cx("processes-body", props && "has-props")}>
       <div className="panel table-panel" ref={tableWrap}>
         <ProcessTable
           label={t("Processes")}
@@ -289,6 +392,19 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, extraMenu, onOpen, fo
           <div className="table-empty">{t("No process matches “{0}”", query)}</div>
         )}
       </div>
+      {props && (
+        <PropertiesPanel
+          pid={props.pid}
+          started={props.started}
+          onClose={() => setProps(null)}
+          onSelectPid={reveal}
+          onEnd={(p) => {
+            const r = rows.find((x) => x.proc?.pid === p.pid);
+            askEnd(r ?? { key: `p${p.pid}`, kind: "proc", depth: 0, proc: p, agg: { cpu: 0, mem: 0, disk: 0, net: 0, gpu: 0, gpuMem: 0, count: 1 }, hasChildren: false, expanded: false, match: false }, false);
+          }}
+        />
+      )}
+      </div>
       <div className="statusbar" aria-live="off">
         <span>{t("{0} processes", f.num(count))}</span>
         {proc && (
@@ -299,6 +415,7 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, extraMenu, onOpen, fo
       </div>
       {ending && <EndDialog request={ending} onConfirm={() => endNow(ending)} onClose={() => setEnding(null)} />}
       {running && <RunDialog onClose={() => setRunning(false)} elevated={!!store.machine?.elevated} />}
+      {affinity && <AffinityDialog proc={affinity} onClose={() => setAffinity(null)} />}
     </div>
   );
 }

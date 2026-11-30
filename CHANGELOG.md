@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.2.0 — 2026-11-30
+
+### Added
+- **Tree view**: every process under the one that started it. A child only counts if it started after its
+  parent, so an orphan whose parent PID was reused isn't adopted. Collapsed branches show their totals.
+- **App groups** open into all of their processes at one level, as Task Manager lists them.
+- **Program icons**, read from each executable once and cached.
+- **Properties** (`Enter` or double-click): the process's own CPU and memory graphs, file, command line,
+  parent (click to go to it), the processes it started, user, session, start time, priority, threads,
+  handles, memory breakdown, bytes read and written, architecture and elevation.
+- **More actions** in the right-click menu: suspend and resume, efficiency mode (EcoQoS and low priority,
+  as Task Manager does it), priority, processor affinity, open file location, copy details, search online.
+- **Restart as administrator** from the title bar, to see and manage every process.
+
 ## 0.1.0 — 2026-11-30
 
 The first build: a fast process list.

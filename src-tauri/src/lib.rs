@@ -3,6 +3,7 @@
 mod actions;
 mod etw;
 mod gpu;
+mod icons;
 mod net;
 mod nt;
 mod perf;
@@ -20,6 +21,14 @@ use tauri::{Manager, State};
 
 struct App {
     shared: Arc<Shared>,
+    icons: parking_lot::Mutex<icons::IconCache>,
+}
+
+/// Icons of program files, as PNG data URLs (None where a file has none). Off the main thread.
+#[tauri::command]
+async fn program_icons(app: State<'_, App>, paths: Vec<String>, size: i32) -> Result<Vec<Option<String>>, ()> {
+    let mut cache = app.icons.lock();
+    Ok(paths.iter().map(|p| cache.get(p, size.clamp(16, 64))).collect())
 }
 
 /// Starts sending ticks to `on_tick` (replacing any earlier page), beginning with a full list.
@@ -190,7 +199,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .manage(App { shared })
+        .manage(App { shared, icons: Default::default() })
         .invoke_handler(tauri::generate_handler![
             subscribe,
             set_interval,
@@ -207,6 +216,7 @@ pub fn run() {
             set_efficiency,
             run_task,
             relaunch_as_admin,
+            program_icons,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
