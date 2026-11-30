@@ -457,6 +457,26 @@ export const de: Record<string, string> = {
   "Menu for the selected row": "Menü für die ausgewählte Zeile",
   "Clear the search": "Suche löschen",
 
+  // ----- Updates, about -----
+  "Updates": "Updates",
+  "Tasq Studio {0} is available": "Tasq Studio {0} ist verfügbar",
+  "Tasq Studio is up to date": "Tasq Studio ist auf dem neuesten Stand",
+  "Installing the update…": "Das Update wird installiert …",
+  "Couldn't check for updates": "Suche nach Updates nicht möglich",
+  "Check for a new version": "Nach einer neuen Version suchen",
+  "It installs on its own, then Tasq Studio starts again.": "Es installiert sich selbst, dann startet Tasq Studio neu.",
+  "New versions come from the project's releases on GitHub, signed so only real ones install.": "Neue Versionen kommen aus den Releases des Projekts auf GitHub, signiert, damit nur echte installiert werden.",
+  "Install and restart": "Installieren und neu starten",
+  "Check now": "Jetzt suchen",
+  "Downloading…": "Wird heruntergeladen …",
+  "Downloading… {0}%": "Wird heruntergeladen … {0} %",
+  "About": "Info",
+  "Tasq Studio {0}": "Tasq Studio {0}",
+  "Open source under the MIT license. Nothing leaves your PC except the update check.": "Open Source unter der MIT-Lizenz. Nichts verlässt Ihren PC außer der Update-Suche.",
+  "Project on GitHub": "Projekt auf GitHub",
+  "One sample of every process took {0} ms.": "Eine Messung aller Prozesse dauerte {0} ms.",
+  "Couldn't install the update": "Das Update konnte nicht installiert werden",
+
   // ----- From the Rust side (shown as they come, translated here) -----
   "SSD (NVMe)": "SSD (NVMe)",
   "SSD": "SSD",

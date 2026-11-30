@@ -1,6 +1,7 @@
 # Security
 
-Disq Studio reads and deletes files, so security reports are taken seriously.
+Tasq Studio can end processes, change services and startup entries, and can run as administrator, so
+security reports are taken seriously.
 
 ## Reporting a vulnerability
 

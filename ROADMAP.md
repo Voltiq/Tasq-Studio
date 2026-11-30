@@ -66,7 +66,7 @@ under 0.3 % of one core at the default 1 s refresh.
 - [x] Network: send / receive per adapter (`GetIfTable2`), link speed, adapter name and type, IPv4 / IPv6
       addresses
 - [x] Canvas line graphs (HiDPI, theme-aware, no chart library), 60 s window; sidebar mini sparklines
-- [ ] Measured: idle CPU and memory of the app with the Performance tab open (done with the release build, see v1.0)
+- [x] Measured: idle CPU and memory of the app (release build, see v1.0)
 
 ## v0.4 — GPU
 - [x] GPU engines per adapter from PDH `GPU Engine(*)\Utilization Percentage` (3D, Copy, Video Decode,
@@ -114,6 +114,18 @@ under 0.3 % of one core at the default 1 s refresh.
       signed update files and `latest.json`
 - [ ] Updates: daily quiet check at start, Settings › Updates on demand, signed, passive install, restart
 - [ ] README with download, features, building, releasing
+
+**Measured (v1.0 release build, 10-core laptop, window open on the Processes page, 1 s refresh, 60 s):**
+
+| Process | CPU (one core) | Private memory |
+|---|---|---|
+| tasq-studio (Rust sampler and commands) | 0.75 % | 14.5 MB |
+| WebView2 renderer (the interface) | 0.78 % | 52.8 MB |
+| WebView2 GPU, browser and utility processes | 0.45 % | 189 MB |
+| **Total** | **2.0 % (0.2 % of the whole CPU)** | 256 MB |
+
+Most of the memory is WebView2's own (its GPU process alone holds 129 MB); the app's own share is the Rust
+process and the renderer. Hidden in the notification area, the interface gets no process list at all.
 
 ## Later
 - [ ] Handles and modules (DLLs) per process

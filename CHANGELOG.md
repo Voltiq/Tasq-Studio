@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.0 — 2026-11-30
+
+Tasq Studio is open source under the MIT license, with a Windows installer and updates.
+
+### Added
+- **Updates**: Tasq Studio checks for a new version once a day and offers to install it; it installs on
+  its own and starts again. Settings › Updates checks on demand. Updates are signed and checked before
+  installing.
+- **About** in Settings: the version, the project's page, and how long one sample of every process took.
+- An installer for your account only (no administrator rights needed), with the Graphiq artwork.
+
+Everything from 0.1 to 0.9 is in this first public release: a live, grouped and searchable process list
+with tree view, actions and properties; performance graphs for CPU, memory, disks, network and GPU; GPU
+and network per process; startup apps, services and users; app history and alerts; the notification area,
+mini mode, export and keyboard shortcuts; English, German, Spanish and French.
+
 ## 0.9.0 — 2026-11-30
 
 ### Added

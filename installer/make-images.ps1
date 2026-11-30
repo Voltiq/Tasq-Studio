@@ -22,7 +22,7 @@ function New-RoundedRect([float]$x, [float]$y, [float]$w, [float]$h, [float]$r) 
     $p
 }
 
-# The app glyph: a lit accent tile with treemap blocks, as in public/app-icon.svg.
+# The app glyph: a lit accent tile with a white pulse line over a soft area, as in public/app-icon.svg.
 function Draw-Glyph($g, [float]$x, [float]$y, [float]$size) {
     $s = $size / 64
     $tile = New-RoundedRect ($x + 2 * $s) ($y + 2 * $s) (60 * $s) (60 * $s) (16 * $s)
@@ -31,16 +31,19 @@ function Draw-Glyph($g, [float]$x, [float]$y, [float]$size) {
         (New-Object System.Drawing.PointF(($x + $size), ($y + $size))),
         $accentHi, $accentLo)
     $g.FillPath($brush, $tile)
-    $blocks = @(
-        @(13, 13, 22, 38, 5, 255),
-        @(38, 13, 13, 18, 4, 184),
-        @(38, 34, 13, 8, 3, 128),
-        @(38, 45, 13, 6, 2.5, 82)
-    )
-    foreach ($b in $blocks) {
-        $white = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb($b[5], 255, 255, 255))
-        $g.FillPath($white, (New-RoundedRect ($x + $b[0] * $s) ($y + $b[1] * $s) ($b[2] * $s) ($b[3] * $s) ($b[4] * $s)))
-    }
+    $pts = @(@(12, 40), @(20, 40), @(25, 28), @(31, 46), @(38, 18), @(44, 36), @(52, 36))
+    $points = [System.Drawing.PointF[]]($pts | ForEach-Object { New-Object System.Drawing.PointF(($x + $_[0] * $s), ($y + $_[1] * $s)) })
+    $area = New-Object System.Drawing.Drawing2D.GraphicsPath
+    $area.AddLines($points)
+    $area.AddLine(($x + 52 * $s), ($y + 36 * $s), ($x + 52 * $s), ($y + 52 * $s))
+    $area.AddLine(($x + 52 * $s), ($y + 52 * $s), ($x + 12 * $s), ($y + 52 * $s))
+    $area.CloseFigure()
+    $g.FillPath((New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(70, 255, 255, 255))), $area)
+    $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::White, (4.2 * $s))
+    $pen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+    $pen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $pen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
+    $g.DrawLines($pen, $points)
 }
 
 function Save-Bmp($bitmap, $path) {
@@ -76,17 +79,14 @@ Draw-Glyph $g 24 40 56
 $white = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(0xF1, 0xF2, 0xF4))
 $muted = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(0xAE, 0xB3, 0xBD))
 $faint = New-Object System.Drawing.SolidBrush([System.Drawing.Color]::FromArgb(0x8A, 0x90, 0x9B))
-$g.DrawString("Disq Studio", (New-Object System.Drawing.Font("Segoe UI Semibold", 15)), $white, 20, 110)
-$g.DrawString("See what's filling`nyour drive.", (New-Object System.Drawing.Font("Segoe UI", 9.5)), $muted, 21, 142)
-# A small treemap strip along the bottom, in the file-type colours.
-$colors = @(0xF59A72, 0x2BB5A0, 0x6457F0, 0xE0B23A, 0x5BA8FF, 0xC9658A)
-$widths = @(46, 30, 22, 16, 12, 8)
-$px = 20
-for ($i = 0; $i -lt $colors.Count; $i++) {
-    $c = [System.Drawing.Color]::FromArgb(255, ($colors[$i] -shr 16) -band 255, ($colors[$i] -shr 8) -band 255, $colors[$i] -band 255)
-    $g.FillPath((New-Object System.Drawing.SolidBrush($c)), (New-RoundedRect $px 262 ($widths[$i] - 2) 14 3))
-    $px += $widths[$i]
-}
+$g.DrawString("Tasq Studio", (New-Object System.Drawing.Font("Segoe UI Semibold", 15)), $white, 20, 110)
+$g.DrawString("See what your PC`nis doing.", (New-Object System.Drawing.Font("Segoe UI", 9.5)), $muted, 21, 142)
+# A small CPU graph along the bottom, in the accent.
+$line = @(30, 26, 32, 22, 27, 14, 20, 9, 16, 12, 24, 18, 21)
+$pts = for ($i = 0; $i -lt $line.Count; $i++) { New-Object System.Drawing.PointF((20 + $i * 10), (248 + $line[$i])) }
+$graphPen = New-Object System.Drawing.Pen($accentHi, 2)
+$graphPen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
+$g.DrawLines($graphPen, [System.Drawing.PointF[]]$pts)
 $g.DrawString("Graphiq design", (New-Object System.Drawing.Font("Consolas", 7)), $faint, 20, 284)
 $g.Dispose()
 Save-Bmp $bmp (Join-Path $PSScriptRoot "sidebar.bmp")

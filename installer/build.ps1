@@ -1,11 +1,11 @@
-# Builds Disq Studio and its installer:
-#   release\Disq Studio Setup <version>.exe
+# Builds Tasq Studio and its installer:
+#   release\Tasq Studio Setup <version>.exe
 #
 # Usage (from the project folder):
 #   npm run installer
 #
 # Update files (the .sig the auto-updater checks) are signed with the key in
-# %USERPROFILE%\.tauri\disq-studio.key when it's there; without it the
+# %USERPROFILE%\.tauri\tasq-studio.key when it's there; without it the
 # installer is built without them. Releases on GitHub are built and signed by
 # .github/workflows/release.yml instead.
 
@@ -14,14 +14,14 @@ $root = Split-Path $PSScriptRoot -Parent
 
 # Cargo output stays out of OneDrive; it's thousands of files.
 if (-not $env:CARGO_TARGET_DIR) {
-    $env:CARGO_TARGET_DIR = Join-Path $env:LOCALAPPDATA "cargo-target\disk-studio"
+    $env:CARGO_TARGET_DIR = Join-Path $env:LOCALAPPDATA "cargo-target\tasq-studio"
 }
 $cargoBin = Join-Path $env:USERPROFILE ".cargo\bin"
 if ((Test-Path $cargoBin) -and ($env:Path -notlike "*$cargoBin*")) {
     $env:Path = "$cargoBin;$env:Path"
 }
 
-$key = Join-Path $env:USERPROFILE ".tauri\disq-studio.key"
+$key = Join-Path $env:USERPROFILE ".tauri\tasq-studio.key"
 $extra = @()
 if (-not $env:TAURI_SIGNING_PRIVATE_KEY -and (Test-Path $key)) {
     $env:TAURI_SIGNING_PRIVATE_KEY = Get-Content $key -Raw
@@ -32,7 +32,7 @@ if (-not $env:TAURI_SIGNING_PRIVATE_KEY) {
     $extra = @("--config", '{"bundle":{"createUpdaterArtifacts":false}}')
 }
 
-Write-Host "`n== Building Disq Studio and its installer" -ForegroundColor Cyan
+Write-Host "`n== Building Tasq Studio and its installer" -ForegroundColor Cyan
 Push-Location $root
 try {
     npx tauri build @extra
@@ -48,7 +48,7 @@ if (-not $built) { throw "No installer for version $version was found in $env:CA
 
 $releaseDir = Join-Path $root "release"
 New-Item -ItemType Directory -Force $releaseDir | Out-Null
-$output = Join-Path $releaseDir "Disq Studio Setup $version.exe"
+$output = Join-Path $releaseDir "Tasq Studio Setup $version.exe"
 Copy-Item $built.FullName $output -Force
 
 $hash = (Get-FileHash $output -Algorithm SHA256).Hash

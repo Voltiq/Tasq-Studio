@@ -31,6 +31,8 @@ import type { AlertEvent } from "./lib/types";
 import { enterMini, leaveMini, MiniView } from "./components/MiniView";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { WindowSection } from "./components/WindowSection";
+import { UpdatesSection } from "./components/UpdatesSection";
+import { findUpdateQuietly, installUpdate } from "./lib/updates";
 
 const PAGE_KEYS: Page[] = ["processes", "performance", "history", "startup", "users", "services"];
 const COMPACT = "tasq-studio.navCompact";
@@ -77,6 +79,26 @@ export default function App() {
   useEffect(() => {
     applyAccent(prefs.accent);
   }, [prefs.accent]);
+
+  // Once a day at most, quietly: offer a new version if there is one.
+  useEffect(() => {
+    if (!("__TAURI_INTERNALS__" in window) || import.meta.env.DEV) return;
+    const timer = window.setTimeout(() => {
+      findUpdateQuietly().then((u) => {
+        if (!u) return;
+        toast({
+          kind: "info",
+          title: t("Tasq Studio {0} is available", u.version),
+          description: t("It installs on its own, then Tasq Studio starts again."),
+          action: {
+            label: t("Install and restart"),
+            run: () => void installUpdate(u).catch((e) => toast({ kind: "error", title: t("Couldn't install the update"), description: api.errorText(e) })),
+          },
+        });
+      });
+    }, 8000);
+    return () => window.clearTimeout(timer);
+  }, []);
 
   useEffect(() => {
     f.setUnits(prefs.units);
@@ -300,6 +322,7 @@ export default function App() {
             <>
               <WindowSection prefs={prefs} setPrefs={setPrefs} />
               <AlertsSection />
+              <UpdatesSection />
             </>
           }
         />

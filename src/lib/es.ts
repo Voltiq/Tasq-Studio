@@ -453,6 +453,26 @@ export const es: Record<string, string> = {
   "Menu for the selected row": "Menú de la fila seleccionada",
   "Clear the search": "Borrar la búsqueda",
 
+  // ----- Updates, about -----
+  "Updates": "Actualizaciones",
+  "Tasq Studio {0} is available": "Tasq Studio {0} está disponible",
+  "Tasq Studio is up to date": "Tasq Studio está actualizado",
+  "Installing the update…": "Instalando la actualización…",
+  "Couldn't check for updates": "No se pudo buscar actualizaciones",
+  "Check for a new version": "Buscar una versión nueva",
+  "It installs on its own, then Tasq Studio starts again.": "Se instala sola y Tasq Studio se vuelve a iniciar.",
+  "New versions come from the project's releases on GitHub, signed so only real ones install.": "Las versiones nuevas vienen de las publicaciones del proyecto en GitHub, firmadas para que solo se instalen las auténticas.",
+  "Install and restart": "Instalar y reiniciar",
+  "Check now": "Buscar ahora",
+  "Downloading…": "Descargando…",
+  "Downloading… {0}%": "Descargando… {0} %",
+  "About": "Acerca de",
+  "Tasq Studio {0}": "Tasq Studio {0}",
+  "Open source under the MIT license. Nothing leaves your PC except the update check.": "Código abierto con licencia MIT. Nada sale de su PC salvo la búsqueda de actualizaciones.",
+  "Project on GitHub": "Proyecto en GitHub",
+  "One sample of every process took {0} ms.": "Una medición de todos los procesos tardó {0} ms.",
+  "Couldn't install the update": "No se pudo instalar la actualización",
+
   // ----- From the Rust side -----
   "SSD (NVMe)": "SSD (NVMe)",
   "SSD": "SSD",
