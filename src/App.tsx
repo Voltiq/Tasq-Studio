@@ -20,6 +20,9 @@ import { EmptyState } from "./components/ui/Feedback";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ProcessesPage } from "./pages/ProcessesPage";
 import { PerformancePage } from "./pages/PerformancePage";
+import { StartupPage } from "./pages/StartupPage";
+import { ServicesPage } from "./pages/ServicesPage";
+import { UsersPage } from "./pages/UsersPage";
 
 const PAGE_KEYS: Page[] = ["processes", "performance", "history", "startup", "users", "services"];
 const COMPACT = "tasq-studio.navCompact";
@@ -33,6 +36,11 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const [focusSearch, setFocusSearch] = useState(0);
   const [runRequest, setRunRequest] = useState(0);
+  const [revealRequest, setRevealRequest] = useState<{ pid: number; n: number } | null>(null);
+  const goToProcess = useCallback((pid: number) => {
+    setPage("processes");
+    setRevealRequest((r) => ({ pid, n: (r?.n ?? 0) + 1 }));
+  }, []);
   const [compact, setCompact] = useState(() => {
     try {
       return localStorage.getItem(COMPACT) === "1";
@@ -160,9 +168,15 @@ export default function App() {
         <Nav page={page} onPage={setPage} onSettings={() => setSettings(true)} compact={compact} onCompact={setCompact} />
         <main className="main">
           {page === "processes" ? (
-            <ProcessesPage prefs={prefs} setPrefs={setPrefs} openMenu={setMenu} focusSearch={focusSearch} runRequest={runRequest} />
+            <ProcessesPage prefs={prefs} setPrefs={setPrefs} openMenu={setMenu} focusSearch={focusSearch} runRequest={runRequest} revealRequest={revealRequest} />
           ) : page === "performance" ? (
             <PerformancePage prefs={prefs} setPrefs={setPrefs} />
+          ) : page === "startup" ? (
+            <StartupPage openMenu={setMenu} />
+          ) : page === "services" ? (
+            <ServicesPage openMenu={setMenu} onGoToProcess={goToProcess} visible={visible} />
+          ) : page === "users" ? (
+            <UsersPage prefs={prefs} onOpenProcess={goToProcess} />
           ) : (
             <div className="page">
               <EmptyState icon={PAGE_INFO[page].icon} title={PAGE_INFO[page].label()}>{t("Coming in a later version.")}</EmptyState>

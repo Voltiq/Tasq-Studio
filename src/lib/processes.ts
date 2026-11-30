@@ -30,6 +30,8 @@ export interface Row {
   /** For a section. */
   category?: Category;
   label?: string;
+  /** A section that shows its totals in the number columns (Users page). */
+  totals?: boolean;
   agg: Agg;
   hasChildren: boolean;
   expanded: boolean;

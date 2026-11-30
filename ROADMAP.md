@@ -81,11 +81,11 @@ under 0.3 % of one core at the default 1 s refresh.
 - [x] Network connections per process (TCP / UDP tables): local and remote address, state
 
 ## v0.6 — Startup apps, services, users
-- [ ] Startup apps: registry Run keys (user and machine, 32- and 64-bit) and Startup folders, with publisher,
+- [x] Startup apps: registry Run keys (user and machine, 32- and 64-bit) and Startup folders, with publisher,
       status from `StartupApproved`, enable / disable, open location
-- [ ] Services: name, description, status, start type, PID, group; start / stop / restart; open Services;
+- [x] Services: name, description, status, start type, PID, group; start / stop / restart; open Services;
       filter running / stopped
-- [ ] Users: one row per signed-in session with its CPU, memory, disk and network; expand to its processes
+- [x] Users: one row per signed-in session with its CPU, memory, disk and network; expand to its processes
 
 ## v0.7 — Columns, history and alerts
 - [ ] Column chooser: show / hide and reorder columns, widths remembered; Details-style extra columns

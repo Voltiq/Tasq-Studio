@@ -26,9 +26,11 @@ export interface ProcessesPageProps {
   focusSearch: number;
   /** Bumped by Ctrl+N. */
   runRequest: number;
+  /** Another page asked to show this process. */
+  revealRequest: { pid: number; n: number } | null;
 }
 
-export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runRequest }: ProcessesPageProps) {
+export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runRequest, revealRequest }: ProcessesPageProps) {
   const store = useStore();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -280,6 +282,12 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
     },
     [prefs.viewMode, rows, store.procs],
   );
+
+  useEffect(() => {
+    if (revealRequest) reveal(revealRequest.pid);
+    // Only when a new request comes in, not when `reveal` changes with the rows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [revealRequest]);
 
   const onKey = useCallback(
     (e: React.KeyboardEvent, r: Row | null) => {

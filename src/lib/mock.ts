@@ -210,7 +210,30 @@ function machine(): Machine {
   };
 }
 
+const SERVICES: [string, string, string, string, string][] = [
+  ["Appinfo", "Application Information", "running", "manual", "netsvcs"],
+  ["AudioSrv", "Windows Audio", "running", "auto", "LocalServiceNetworkRestricted"],
+  ["BITS", "Background Intelligent Transfer Service", "stopped", "manual", "netsvcs"],
+  ["BthAvctpSvc", "AVCTP service", "running", "manual", "LocalService"],
+  ["CryptSvc", "Cryptographic Services", "running", "auto", "NetworkService"],
+  ["DiagTrack", "Connected User Experiences and Telemetry", "running", "auto", "utcsvc"],
+  ["Dnscache", "DNS Client", "running", "auto", "NetworkService"],
+  ["DoSvc", "Delivery Optimization", "running", "delayed", "NetworkService"],
+  ["EventLog", "Windows Event Log", "running", "auto", "LocalServiceNetworkRestricted"],
+  ["Fax", "Fax", "stopped", "manual", ""],
+  ["MpsSvc", "Windows Defender Firewall", "running", "auto", "LocalServiceNoNetworkFirewall"],
+  ["Spooler", "Print Spooler", "running", "auto", ""],
+  ["SysMain", "SysMain", "running", "auto", "LocalSystemNetworkRestricted"],
+  ["Themes", "Themes", "running", "auto", "netsvcs"],
+  ["W32Time", "Windows Time", "stopped", "manual", "LocalService"],
+  ["WSearch", "Windows Search", "running", "delayed", ""],
+  ["wuauserv", "Windows Update", "running", "manual", "netsvcs"],
+  ["XblAuthManager", "Xbox Live Auth Manager", "stopped", "disabled", "netsvcs"],
+];
+
 export function installMockBackend() {
+  const startup = { Spotify: false, Steam: true, Teams: true };
+  const serviceState: Record<string, string> = {};
   const procs = build();
   const m = machine();
   const callbacks = new Map<number, (e: unknown) => void>();
@@ -423,6 +446,33 @@ export function installMockBackend() {
     },
     program_icons: ({ paths }) => paths.map(() => null),
     hardware: () => ({ disks: m.disks, nets: m.nets, gpus: m.gpus }),
+    startup_items: () => [
+      { id: "hkcu-run|OneDrive", name: "Microsoft OneDrive", command: '"C:\\Users\\Alex\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /background', path: "C:\\Users\\Alex\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe", publisher: "Microsoft Corporation", location: "HKCU\\…\\Run", scope: "user", enabled: true, canChange: true, disabledAt: null },
+      { id: "hkcu-run|Spotify", name: "Spotify", command: '"C:\\Users\\Alex\\AppData\\Roaming\\Spotify\\Spotify.exe" --autostart --minimized', path: "C:\\Users\\Alex\\AppData\\Roaming\\Spotify\\Spotify.exe", publisher: "Spotify Ltd", location: "HKCU\\…\\Run", scope: "user", enabled: startup.Spotify, canChange: true, disabledAt: startup.Spotify ? null : Date.now() - 86400e3 * 12 },
+      { id: "hkcu-run|Steam", name: "Steam", command: '"C:\\Program Files (x86)\\Steam\\steam.exe" -silent', path: "C:\\Program Files (x86)\\Steam\\steam.exe", publisher: "Valve Corporation", location: "HKCU\\…\\Run", scope: "user", enabled: startup.Steam, canChange: true, disabledAt: null },
+      { id: "hklm-run|SecurityHealth", name: "Windows Security notification icon", command: "%windir%\\system32\\SecurityHealthSystray.exe", path: "C:\\Windows\\system32\\SecurityHealthSystray.exe", publisher: "Microsoft Corporation", location: "HKLM\\…\\Run", scope: "machine", enabled: true, canChange: false, disabledAt: null },
+      { id: "user-folder|Teams.lnk", name: "Teams", command: "C:\\Users\\Alex\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Teams.lnk", path: "C:\\Program Files\\WindowsApps\\MSTeams\\ms-teams.exe", publisher: "Microsoft Corporation", location: "Startup folder", scope: "user", enabled: startup.Teams, canChange: true, disabledAt: null },
+    ],
+    set_startup_enabled: ({ id, enabled }) => {
+      const key = String(id).split("|")[1].replace(".lnk", "") as keyof typeof startup;
+      startup[key] = enabled;
+    },
+    services: () =>
+      SERVICES.map(([name, display, status, start, group], i) => ({
+        name,
+        display,
+        description: `${display} keeps a part of Windows working.`,
+        status: serviceState[name] ?? status,
+        startType: start,
+        pid: (serviceState[name] ?? status) === "running" ? 1000 + i * 4 : 0,
+        group,
+        path: `C:\\Windows\\system32\\svchost.exe -k ${group || "LocalService"}`,
+        account: "LocalSystem",
+      })),
+    service_action: ({ name, action }) => {
+      serviceState[name] = action === "stop" ? "stopped" : "running";
+    },
+    user_sessions: () => [{ id: 1, user: "Alex", domain: "DESKTOP-EXAMPLE", state: "Active", station: "Console" }],
     connections: ({ pid }) => {
       const p = procs.find((x) => x.s.pid === pid);
       if (!p || !p.net) return [];

@@ -11,7 +11,10 @@ mod pdh;
 mod perf;
 mod procs;
 mod sampler;
+mod services;
+mod startup;
 mod system;
+mod users;
 mod wins;
 
 use sampler::{Shared, Tick};
@@ -43,6 +46,39 @@ fn subscribe(app: State<App>, on_tick: Channel<Tick>) -> system::Machine {
     let mut m = shared.machine.clone();
     m.net_per_process = shared.net_per_process.load(Ordering::Relaxed);
     m
+}
+
+#[tauri::command]
+async fn startup_items() -> Vec<startup::StartupItem> {
+    startup::list(system::is_elevated())
+}
+
+#[tauri::command]
+async fn set_startup_enabled(id: String, enabled: bool) -> Result<(), String> {
+    startup::set_enabled(&id, enabled)
+}
+
+#[tauri::command]
+async fn services() -> Result<Vec<services::Service>, String> {
+    services::list()
+}
+
+/// "start", "stop" or "restart". Off the main thread: stopping can take seconds.
+#[tauri::command]
+async fn service_action(app: State<'_, App>, name: String, action: String) -> Result<(), String> {
+    let r = match action.as_str() {
+        "start" => services::start(&name),
+        "stop" => services::stop(&name, false),
+        "restart" => services::restart(&name),
+        _ => Err("Unknown action".into()),
+    };
+    app.shared.control.sample_now();
+    r
+}
+
+#[tauri::command]
+async fn user_sessions() -> Vec<users::UserSession> {
+    users::list()
 }
 
 /// Network connections and listening ports, of one process or all. Off the main thread.
@@ -243,6 +279,11 @@ pub fn run() {
             program_icons,
             hardware,
             connections,
+            startup_items,
+            set_startup_enabled,
+            services,
+            service_action,
+            user_sessions,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

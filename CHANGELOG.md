@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0 — 2026-11-30
+
+### Added
+- **Startup apps**: everything Windows starts at sign-in from the registry's Run keys (yours and every
+  user's, 64- and 32-bit) and the Startup folders, with its publisher, where it's started from and its
+  command. Enable or disable it as Settings and Task Manager do: the entry stays, only its switch changes.
+  Shortcuts in the Startup folders are followed to their program.
+- **Services**: every Windows service with its status, start type, PID, group and account; filter by
+  running or stopped, search, start, stop and restart, go to its process, or open Windows' Services tool.
+  The list refreshes while the page is open.
+- **Users**: each signed-in user with what their processes use; open a user to see the processes, and
+  double-click one to find it on the Processes page.
+
 ## 0.5.0 — 2026-11-30
 
 ### Added

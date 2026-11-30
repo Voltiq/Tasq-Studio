@@ -283,14 +283,24 @@ const RowView = memo(function RowView({ row, top, columns, selected, totalMemory
 
   if (row.kind === "section") {
     return (
-      <div {...common} className={cx("ptable-row is-section", selected && "is-selected")}>
-        <div className="ptable-td is-name" role="gridcell" style={{ gridColumn: "1 / -1" }}>
+      <div {...common} className={cx("ptable-row is-section", selected && "is-selected", row.totals && "has-totals")}>
+        <div className="ptable-td is-name" role="gridcell" style={row.totals ? undefined : { gridColumn: "1 / -1" }}>
           <button type="button" className={cx("twisty", row.expanded && "is-open")} tabIndex={-1} aria-hidden="true" onClick={() => onToggle(row.key)}>
             <ChevronRight size={14} />
           </button>
-          <span className="section-label">{SECTION_LABEL[row.category!]()}</span>
-          <span className="section-count">({row.agg.count})</span>
+          <span className="section-label">{row.label ?? SECTION_LABEL[row.category!]()}</span>
+          {!row.label && <span className="section-count">({row.agg.count})</span>}
         </div>
+        {row.totals &&
+          columns.slice(1).map((c) => {
+            const v = c.heat ? (c.value as (p: Proc | null, a: typeof row.agg) => number)(null, row.agg) : null;
+            const level = showHeat && c.heat && typeof v === "number" ? heat(c.heat, v, totalMemory) : 0;
+            return (
+              <div key={c.id} role="gridcell" className={cx("ptable-td", c.numeric && "is-numeric", level > 0 && `heat heat-${level}`)}>
+                {c.heat ? <span className="cell-text">{(c.text as (p: Proc | null, a: typeof row.agg) => string)(null, row.agg)}</span> : null}
+              </div>
+            );
+          })}
       </div>
     );
   }

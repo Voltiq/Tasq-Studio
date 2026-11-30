@@ -358,7 +358,12 @@ mod win {
 }
 
 #[cfg(windows)]
-pub use win::{open, wide, Handle};
+pub use win::{open, version_strings, wide, Handle};
+
+#[cfg(not(windows))]
+pub fn version_strings(_path: &str) -> (String, String) {
+    Default::default()
+}
 
 impl DetailsCache {
     #[cfg(windows)]

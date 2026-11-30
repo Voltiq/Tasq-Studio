@@ -1246,3 +1246,51 @@ body {
   border-top: 1px solid var(--line);
   overflow-wrap: anywhere;
 }
+
+/* ----- List pages (startup apps, services, users, history) ----- */
+
+.list-page {
+  flex: 1;
+}
+
+.list-page .table-panel {
+  flex: 1;
+}
+
+.ptable-head.is-single {
+  height: 40px;
+}
+
+.ptable-row.is-dim .ptable-td {
+  color: var(--text-subtlest);
+}
+
+.ptable-row.is-section.has-totals .ptable-td {
+  border-top: 1px solid var(--line);
+}
+
+.ptable-row .lozenge {
+  font-size: 0.6875rem;
+}
+
+.mono-small {
+  font-family: var(--font-code);
+  font-size: 0.71875rem;
+  color: var(--text-subtle);
+}
+
+.status-ellipsis {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.statusbar {
+  min-height: 1.25rem;
+  align-items: center;
+}
+
+.statusbar-selected svg {
+  vertical-align: -2px;
+}
