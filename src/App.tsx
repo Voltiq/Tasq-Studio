@@ -1,0 +1,191 @@
+import { useCallback, useEffect, useState } from "react";
+import { Moon, Pause, Play, RefreshCw, Sun, SunMoon } from "lucide-react";
+import * as api from "./lib/api";
+import * as f from "./lib/format";
+import { t } from "./lib/i18n";
+import { applyAccent, INTERVALS, intervalLabel, loadPrefs, savePrefs, type Page, type Prefs } from "./lib/settings";
+import { useStore } from "./lib/store";
+import { applyTheme, loadThemePreference, saveThemePreference, watchSystemTheme } from "./lib/theme";
+import { toast } from "./lib/toast";
+import type { ThemePreference } from "./lib/types";
+import { isEditableTarget } from "./lib/utils";
+import { Nav, PAGE_INFO } from "./components/Nav";
+import { TitleBar } from "./components/TitleBar";
+import { Toasts } from "./components/Toasts";
+import { Menu, type MenuRequest } from "./components/ui/Menu";
+import { TooltipLayer } from "./components/ui/Tooltip";
+import { IconButton } from "./components/ui/Button";
+import { Select } from "./components/ui/Select";
+import { EmptyState } from "./components/ui/Feedback";
+import { SettingsDialog } from "./components/SettingsDialog";
+import { ProcessesPage } from "./pages/ProcessesPage";
+
+const PAGE_KEYS: Page[] = ["processes", "performance", "history", "startup", "users", "services"];
+const COMPACT = "tasq-studio.navCompact";
+
+export default function App() {
+  const store = useStore();
+  const [prefs, setPrefsState] = useState<Prefs>(loadPrefs);
+  const [page, setPage] = useState<Page>(prefs.startPage);
+  const [themePref, setThemePref] = useState<ThemePreference>(loadThemePreference);
+  const [menu, setMenu] = useState<MenuRequest | null>(null);
+  const [settings, setSettings] = useState(false);
+  const [focusSearch, setFocusSearch] = useState(0);
+  const [runRequest, setRunRequest] = useState(0);
+  const [compact, setCompact] = useState(() => {
+    try {
+      return localStorage.getItem(COMPACT) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const [visible, setVisible] = useState(() => document.visibilityState === "visible");
+
+  const setPrefs = useCallback((p: Partial<Prefs>) => {
+    setPrefsState((old) => {
+      const next = { ...old, ...p };
+      savePrefs(next);
+      return next;
+    });
+  }, []);
+
+  // ----- Start: connect to the sampler -----
+  useEffect(() => {
+    api.connect().catch((e) => toast({ kind: "error", title: t("Couldn't start sampling"), description: api.errorText(e) }));
+  }, []);
+
+  useEffect(() => {
+    applyAccent(prefs.accent);
+  }, [prefs.accent]);
+
+  useEffect(() => {
+    f.setUnits(prefs.units);
+  }, [prefs.units]);
+
+  useEffect(() => {
+    void api.setIntervalMs(prefs.interval).catch(() => {});
+  }, [prefs.interval]);
+
+  // ----- Theme -----
+  useEffect(() => {
+    void applyTheme(themePref);
+    saveThemePreference(themePref);
+    if (themePref !== "system") return;
+    return watchSystemTheme(() => void applyTheme("system"));
+  }, [themePref]);
+
+  // ----- Only ask for processes when they're on screen -----
+  useEffect(() => {
+    const onVis = () => setVisible(document.visibilityState === "visible");
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+  useEffect(() => {
+    const needs = visible && (page === "processes" || page === "users" || page === "history");
+    void api.setView(needs).catch(() => {});
+  }, [visible, page]);
+
+  // ----- Keyboard shortcuts -----
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (document.querySelector(".blanket")) return;
+      const mod = e.ctrlKey || e.metaKey;
+      if (mod && e.key >= "1" && e.key <= "6") {
+        e.preventDefault();
+        setPage(PAGE_KEYS[Number(e.key) - 1]);
+      } else if (mod && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setPage("processes");
+        setFocusSearch((n) => n + 1);
+      } else if (mod && e.key.toLowerCase() === "n") {
+        e.preventDefault();
+        setPage("processes");
+        setRunRequest((n) => n + 1);
+      } else if (mod && e.key === ",") {
+        e.preventDefault();
+        setSettings(true);
+      } else if (e.key === "F5") {
+        e.preventDefault();
+        void api.sampleNow();
+      } else if (mod && e.key.toLowerCase() === "p" && !isEditableTarget(e.target)) {
+        e.preventDefault();
+        setPrefs({ interval: prefs.interval === 0 ? 1000 : 0 });
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [prefs.interval, setPrefs]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(COMPACT, compact ? "1" : "0");
+    } catch {
+      // Not remembered.
+    }
+  }, [compact]);
+
+  const nextTheme: Record<ThemePreference, ThemePreference> = { dark: "light", light: "system", system: "dark" };
+  const ThemeIcon = themePref === "dark" ? Moon : themePref === "light" ? Sun : SunMoon;
+  const themeLabel = themePref === "dark" ? t("Theme: dark") : themePref === "light" ? t("Theme: light") : t("Theme: follow Windows");
+
+  const s = store.system;
+  const memUsed = s ? (s.memory.total - s.memory.available) / s.memory.total : 0;
+
+  return (
+    <div className="app">
+      <TitleBar
+        location={PAGE_INFO[page].label()}
+        elevated={!!store.machine?.elevated}
+        extra={<IconButton icon={ThemeIcon} label={themeLabel} spacing="compact" className="titlebar-tool" onClick={() => setThemePref(nextTheme[themePref])} />}
+      />
+      <div className="shell">
+        <Nav page={page} onPage={setPage} onSettings={() => setSettings(true)} compact={compact} onCompact={setCompact} />
+        <main className="main">
+          {page === "processes" ? (
+            <ProcessesPage prefs={prefs} setPrefs={setPrefs} openMenu={setMenu} focusSearch={focusSearch} runRequest={runRequest} />
+          ) : (
+            <div className="page">
+              <EmptyState icon={PAGE_INFO[page].icon} title={PAGE_INFO[page].label()}>{t("Coming in a later version.")}</EmptyState>
+            </div>
+          )}
+          <footer className="appbar">
+            <span className="appbar-stat" data-tooltip={t("Processor use")}>
+              {t("CPU")} <b>{s ? f.percent(s.cpu) : "–"}</b>
+            </span>
+            <span className="appbar-stat" data-tooltip={t("Memory in use")}>
+              {t("Memory")} <b>{s ? f.percent(memUsed * 100) : "–"}</b>
+            </span>
+            {s && (
+              <span className="appbar-stat" data-tooltip={t("Time since Windows started")}>
+                {t("Up time")} <b>{f.uptime(s.uptime)}</b>
+              </span>
+            )}
+            <span className="appbar-spacer" />
+            <span className="appbar-label">{t("Refresh")}</span>
+            <Select
+              label={t("Refresh speed")}
+              value={prefs.interval}
+              options={INTERVALS.map((ms) => ({ value: ms, label: intervalLabel(ms) }))}
+              onChange={(interval) => setPrefs({ interval })}
+              className="appbar-select"
+            />
+            <IconButton
+              icon={prefs.interval === 0 ? Play : Pause}
+              label={prefs.interval === 0 ? t("Resume") : t("Pause")}
+              shortcut="Ctrl+P"
+              spacing="compact"
+              onClick={() => setPrefs({ interval: prefs.interval === 0 ? 1000 : 0 })}
+            />
+            <IconButton icon={RefreshCw} label={t("Refresh now")} shortcut="F5" spacing="compact" onClick={() => void api.sampleNow()} />
+          </footer>
+        </main>
+      </div>
+      {settings && (
+        <SettingsDialog prefs={prefs} setPrefs={setPrefs} theme={themePref} setTheme={setThemePref} onClose={() => setSettings(false)} />
+      )}
+      {menu && <Menu request={menu} onClose={() => setMenu(null)} />}
+      <TooltipLayer />
+      <Toasts />
+    </div>
+  );
+}

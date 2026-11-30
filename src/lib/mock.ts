@@ -1,0 +1,453 @@
+/*
+ * A stand-in for the Rust side, so the interface can be worked on in a plain
+ * browser (`npm run dev`, then http://localhost:1420). It invents a believable
+ * Windows machine: a process tree with apps, background and Windows
+ * processes whose numbers drift, and ticks shaped exactly like the real ones.
+ * Only loaded in development, outside Tauri.
+ */
+
+import type { Dyn, Machine, ProcStatic, SystemSample, Tick } from "./types";
+
+/* eslint-disable @typescript-eslint/no-explicit-any */
+
+interface MockProc {
+  s: ProcStatic;
+  cpu: number;
+  mem: number;
+  busy: number;
+  cpuTime: number;
+  read: number;
+  write: number;
+  net: number;
+  gpu: number;
+  title: string;
+  engine: string;
+  flags: number;
+  priority: number;
+  threads: number;
+  handles: number;
+}
+
+const GB = 1024 ** 3;
+const MB = 1024 ** 2;
+const now0 = Date.now();
+
+function rnd(seed: number) {
+  let x = seed;
+  return () => {
+    x = (x * 1103515245 + 12345) & 0x7fffffff;
+    return x / 0x7fffffff;
+  };
+}
+
+function build(): MockProc[] {
+  const r = rnd(42);
+  const out: MockProc[] = [];
+  let nextPid = 100;
+  const add = (
+    name: string,
+    ppid: number,
+    o: Partial<ProcStatic> & { mem?: number; busy?: number; title?: string; gpu?: number; net?: number; engine?: string; flags?: number },
+  ) => {
+    const pid = o.pid ?? (nextPid += 4 + Math.floor(r() * 40) * 4);
+    const win = name.toLowerCase().match(/^(svchost|csrss|wininit|winlogon|services|lsass|smss|dwm|fontdrvhost|sihost|ctfmon|conhost|spoolsv|searchindexer|runtimebroker|taskhostw|explorer|audiodg|wudfhost|dllhost)\.exe$/);
+    const path = o.path ?? (win ? `C:\\Windows\\System32\\${name}` : `C:\\Program Files\\${name.replace(".exe", "")}\\${name}`);
+    const p: MockProc = {
+      s: {
+        pid,
+        ppid,
+        name,
+        path,
+        user: o.user ?? (win ? "SYSTEM" : "Alex"),
+        description: o.description ?? "",
+        company: o.company ?? (win ? "Microsoft Corporation" : ""),
+        session: o.session ?? (o.user === "Alex" || !win ? 1 : 0),
+        // After its parent, as Windows guarantees for real children.
+        started: o.started ?? (() => {
+          const parent = out.find((x) => x.s.pid === ppid);
+          const from = parent ? parent.s.started : now0 - 3 * 86400e3;
+          return from + Math.floor(r() * (now0 - from) * 0.5);
+        })(),
+        arch: o.arch ?? "x64",
+        elevated: o.elevated ?? false,
+        critical: o.critical ?? false,
+      },
+      cpu: 0,
+      mem: o.mem ?? (2 + r() * 40) * MB,
+      busy: o.busy ?? r() * 0.4,
+      cpuTime: Math.floor(r() * 3600e3),
+      read: 0,
+      write: 0,
+      net: o.net ?? 0,
+      gpu: o.gpu ?? 0,
+      title: o.title ?? "",
+      engine: o.engine ?? "",
+      flags: (o.title ? 8 : 0) | (o.flags ?? 0),
+      priority: 8,
+      threads: 2 + Math.floor(r() * 40),
+      handles: 50 + Math.floor(r() * 900),
+    };
+    out.push(p);
+    return pid;
+  };
+  const sys = (n: string, ppid: number, o: any = {}) => add(n, ppid, { user: "SYSTEM", session: 0, company: "Microsoft Corporation", ...o });
+
+  add("System", 0, { pid: 4, path: "", user: "SYSTEM", description: "NT Kernel & System", critical: true, mem: 0.1 * MB, busy: 0.8, session: 0 });
+  sys("Registry", 4, { pid: 140, path: "", critical: true, mem: 30 * MB, description: "" });
+  const smss = sys("smss.exe", 4, { pid: 512, critical: true, mem: 0.4 * MB, description: "Windows Session Manager" });
+  sys("csrss.exe", smss, { pid: 760, critical: true, mem: 1.2 * MB, description: "Client Server Runtime Process" });
+  const wininit = sys("wininit.exe", smss, { pid: 864, critical: true, mem: 1.1 * MB, description: "Windows Start-Up Application" });
+  const services = sys("services.exe", wininit, { pid: 940, critical: true, mem: 5.6 * MB, description: "Services and Controller app" });
+  sys("lsass.exe", wininit, { pid: 960, critical: true, mem: 9.8 * MB, description: "Local Security Authority Process" });
+  sys("Memory Compression", 4, { pid: 2440, path: "", critical: true, mem: 260 * MB, description: "" });
+  const hostNames = ["DCOM Server Process Launcher", "Remote Procedure Call (RPC)", "Windows Audio", "Network Store Interface Service", "Windows Event Log", "Task Scheduler", "Windows Update", "Delivery Optimization", "Windows Defender Firewall", "Diagnostic Policy Service", "Connected Devices Platform Service", "State Repository Service", "Windows Push Notifications", "Clipboard User Service", "Geolocation Service", "Bluetooth Support Service", "Print Spooler", "Windows Search"];
+  for (const h of hostNames) sys("svchost.exe", services, { description: `Host Process for Windows Services`, mem: (1 + r() * 18) * MB, busy: r() * 0.3, title: "" , company: "Microsoft Corporation", path: "C:\\Windows\\System32\\svchost.exe", user: r() > 0.7 ? "LOCAL SERVICE" : "SYSTEM", engine: h === "x" ? "" : "" });
+  sys("spoolsv.exe", services, { description: "Spooler SubSystem App", mem: 6 * MB });
+  sys("SearchIndexer.exe", services, { description: "Microsoft Windows Search Indexer", mem: 28 * MB, busy: 0.6 });
+  sys("MsMpEng.exe", services, { description: "Antimalware Service Executable", mem: 210 * MB, busy: 1.2, path: "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.18.25010.11-0\\MsMpEng.exe" });
+  const csrss2 = sys("csrss.exe", smss, { critical: true, mem: 2.2 * MB, session: 1, description: "Client Server Runtime Process" });
+  void csrss2;
+  const winlogon = sys("winlogon.exe", smss, { critical: true, mem: 3.1 * MB, session: 1, description: "Windows Log-on Application" });
+  sys("dwm.exe", winlogon, { user: "DWM-1", session: 1, mem: 98 * MB, busy: 2.5, gpu: 4, engine: "GPU 0 - 3D", description: "Desktop Window Manager" });
+  sys("fontdrvhost.exe", winlogon, { user: "UMFD-1", session: 1, mem: 2.4 * MB, description: "Usermode Font Driver Host" });
+  const explorer = add("explorer.exe", 7212, {
+    path: "C:\\Windows\\explorer.exe",
+    description: "Windows Explorer",
+    company: "Microsoft Corporation",
+    mem: 142 * MB,
+    busy: 0.7,
+    title: "Downloads - File Explorer",
+  });
+  add("sihost.exe", services, { path: "C:\\Windows\\System32\\sihost.exe", description: "Shell Infrastructure Host", company: "Microsoft Corporation", mem: 14 * MB });
+  add("ctfmon.exe", services, { path: "C:\\Windows\\System32\\ctfmon.exe", description: "CTF Loader", company: "Microsoft Corporation", mem: 8 * MB });
+  add("RuntimeBroker.exe", services, { path: "C:\\Windows\\System32\\RuntimeBroker.exe", description: "Runtime Broker", company: "Microsoft Corporation", mem: 6 * MB });
+  add("SearchHost.exe", services, { path: "C:\\Windows\\SystemApps\\MicrosoftWindows.Client.CBS_cw5n1h2txyewy\\SearchHost.exe", description: "Search", company: "Microsoft Corporation", mem: 64 * MB, flags: 1 });
+  add("StartMenuExperienceHost.exe", services, { path: "C:\\Windows\\SystemApps\\StartMenuExperienceHost.exe", description: "Windows Start Experience Host", company: "Microsoft Corporation", mem: 38 * MB, flags: 1 });
+
+  // Apps with their helper processes.
+  const chrome = add("chrome.exe", explorer, {
+    path: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+    description: "Google Chrome",
+    company: "Google LLC",
+    mem: 310 * MB,
+    busy: 3,
+    title: "Tasq Studio – GitHub - Google Chrome",
+    gpu: 2,
+    engine: "GPU 0 - 3D",
+    net: 120e3,
+  });
+  for (let i = 0; i < 14; i++) {
+    add("chrome.exe", chrome, {
+      path: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe",
+      description: "Google Chrome",
+      company: "Google LLC",
+      mem: (20 + r() * 240) * MB,
+      busy: r() * 2.5,
+      net: i === 2 ? 900e3 : 0,
+      gpu: i === 0 ? 6 : 0,
+      engine: i === 0 ? "GPU 0 - Video Decode" : "",
+      flags: i > 9 ? 4 : 0,
+    });
+  }
+  const code = add("Code.exe", explorer, {
+    path: "C:\\Users\\Alex\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe",
+    description: "Visual Studio Code",
+    company: "Microsoft Corporation",
+    mem: 180 * MB,
+    busy: 1.5,
+    title: "sampler.rs - Tasq-Studio - Visual Studio Code",
+  });
+  for (let i = 0; i < 6; i++) add("Code.exe", code, { path: "C:\\Users\\Alex\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe", description: "Visual Studio Code", company: "Microsoft Corporation", mem: (30 + r() * 300) * MB, busy: r() * 3 });
+  const term = add("WindowsTerminal.exe", explorer, {
+    path: "C:\\Program Files\\WindowsApps\\Microsoft.WindowsTerminal_1.21\\WindowsTerminal.exe",
+    description: "Windows Terminal",
+    company: "Microsoft Corporation",
+    mem: 76 * MB,
+    title: "PowerShell",
+  });
+  const pwsh = add("pwsh.exe", term, { path: "C:\\Program Files\\PowerShell\\7\\pwsh.exe", description: "PowerShell 7", company: "Microsoft Corporation", mem: 92 * MB });
+  const cargo = add("cargo.exe", pwsh, { path: "C:\\Users\\Alex\\.cargo\\bin\\cargo.exe", description: "", company: "", mem: 24 * MB, busy: 1 });
+  add("rustc.exe", cargo, { path: "C:\\Users\\Alex\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc\\bin\\rustc.exe", description: "", company: "", mem: 820 * MB, busy: 38 });
+  add("Spotify.exe", explorer, { path: "C:\\Users\\Alex\\AppData\\Roaming\\Spotify\\Spotify.exe", description: "Spotify", company: "Spotify Ltd", mem: 260 * MB, busy: 1.2, title: "Spotify Premium", net: 40e3 });
+  add("Teams.exe", explorer, { path: "C:\\Program Files\\WindowsApps\\MSTeams\\ms-teams.exe", description: "Microsoft Teams", company: "Microsoft Corporation", mem: 410 * MB, busy: 0.9, title: "Chat | Microsoft Teams", flags: 2 });
+  add("Tasq Studio.exe", explorer, { path: "C:\\Users\\Alex\\AppData\\Local\\Tasq Studio\\tasq-studio.exe", description: "Tasq Studio", company: "Voltiq", mem: 34 * MB, busy: 0.3, title: "Tasq Studio" });
+  add("OneDrive.exe", explorer, { path: "C:\\Users\\Alex\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe", description: "Microsoft OneDrive", company: "Microsoft Corporation", mem: 46 * MB, busy: 0.2, net: 8e3 });
+  add("Steam.exe", explorer, { path: "C:\\Program Files (x86)\\Steam\\steam.exe", description: "Steam", company: "Valve Corporation", mem: 120 * MB, busy: 0.4, arch: "x86" });
+  add("game.exe", 7, { path: "D:\\Games\\Starfield\\game.exe", description: "Orbital Drift", company: "Example Games", mem: 4.2 * GB, busy: 24, gpu: 71, engine: "GPU 0 - 3D", title: "Orbital Drift", net: 15e3, elevated: true });
+  return out;
+}
+
+function machine(): Machine {
+  return {
+    computerName: "DESKTOP-EXAMPLE",
+    os: "Windows 11 Pro 24H2 (build 26100)",
+    cpuName: "AMD Ryzen 7 7840U w/ Radeon 780M Graphics",
+    sockets: 1,
+    cores: 8,
+    logical: 16,
+    baseMhz: 3301,
+    l1Cache: 512 * 1024,
+    l2Cache: 8 * MB,
+    l3Cache: 16 * MB,
+    virtualization: true,
+    memoryTotal: 31.3 * GB,
+    memorySpeed: 6400,
+    memorySlotsUsed: 8,
+    memorySlots: 8,
+    memoryForm: "Row of chips",
+    hardwareReserved: 0.7 * GB,
+    elevated: false,
+    netPerProcess: false,
+    disks: [
+      { id: "0", index: 0, letters: "C:", model: "Samsung SSD 990 PRO 1TB", kind: "SSD (NVMe)", size: 1000 * 1e9, system: true, pageFile: true },
+      { id: "1", index: 1, letters: "D:", model: "WD Blue SN580 2TB", kind: "SSD (NVMe)", size: 2000 * 1e9, system: false, pageFile: false },
+    ],
+    nets: [
+      { id: "wifi", name: "Wi-Fi", description: "MediaTek Wi-Fi 6E MT7922", kind: "Wi-Fi", linkSpeed: 1201e6, ipv4: ["192.168.1.24"], ipv6: ["fe80::1c2b:3aff:fe4d:5e6f"], mac: "8C-17-59-AA-BB-CC" },
+      { id: "eth", name: "Ethernet", description: "Realtek USB GbE Family Controller", kind: "Ethernet", linkSpeed: 1e9, ipv4: ["192.168.1.30"], ipv6: [], mac: "00-E0-4C-11-22-33" },
+    ],
+    gpus: [{ id: "gpu0", name: "AMD Radeon 780M Graphics", dedicated: 4 * GB, shared: 15.6 * GB, driver: "32.0.11021.1011" }],
+  };
+}
+
+export function installMockBackend() {
+  const procs = build();
+  const m = machine();
+  const callbacks = new Map<number, (e: unknown) => void>();
+  let nextCb = 1;
+  let channel: { id: number; index: number } | null = null;
+  let interval = 1000;
+  let timer: number | undefined;
+  let seq = 0;
+  let full = true;
+  let wantProcs = true;
+  const sent = new Map<number, string>();
+  const r = rnd(7);
+  const phase = new Map<string, number>();
+  const wave = (key: string, base: number, amp: number, speed = 0.15) => {
+    const p = (phase.get(key) ?? r() * 6) + speed * (0.5 + r());
+    phase.set(key, p);
+    return Math.max(0, base + amp * Math.sin(p) + amp * 0.4 * (r() - 0.5));
+  };
+
+  const tick = () => {
+    const system: SystemSample = {
+      cpu: 0,
+      cpuKernel: 0,
+      cores: [],
+      mhz: Math.round(wave("mhz", 3900, 600)),
+      memory: {
+        total: m.memoryTotal,
+        available: 0,
+        commitTotal: 0,
+        commitLimit: m.memoryTotal + 8 * GB,
+        cached: 9.2 * GB,
+        pagedPool: 640 * MB,
+        nonpagedPool: 820 * MB,
+        pageSize: 4096,
+        handles: 0,
+        processes: 0,
+        threads: 0,
+        modified: 120 * MB,
+        standby: 8.9 * GB,
+        free: 2.1 * GB,
+        compressed: 320 * MB,
+      },
+      uptime: Math.floor((Date.now() - now0) / 1000) + 3 * 86400 + 4 * 3600,
+      disks: [
+        { id: "0", active: wave("d0", 6, 6, 0.4), read: wave("d0r", 3e6, 3e6, 0.5), write: wave("d0w", 1.2e6, 1.4e6, 0.5), responseMs: wave("d0l", 0.4, 0.3) },
+        { id: "1", active: wave("d1", 1, 1.5, 0.6), read: wave("d1r", 0.2e6, 0.4e6, 0.7), write: wave("d1w", 0.05e6, 0.08e6), responseMs: wave("d1l", 0.2, 0.1) },
+      ],
+      nets: [
+        { id: "wifi", sent: wave("ns", 60e3, 60e3, 0.5), received: wave("nr", 900e3, 900e3, 0.4) },
+        { id: "eth", sent: 0, received: 0 },
+      ],
+      gpus: [],
+    };
+    let used = 0;
+    let threads = 0;
+    let handles = 0;
+    let cpu = 0;
+    let gpu3d = 0;
+    let gpuVideo = 0;
+    const changed: Dyn[] = [];
+    const texts: [number, string, string][] = [];
+    for (const p of procs) {
+      if (p.flags & 1) p.cpu = 0;
+      else p.cpu = Math.min(100, wave(`c${p.s.pid}`, p.busy, p.busy * 0.9, 0.3) / 1.6);
+      p.mem = Math.max(MB, p.mem * (1 + (r() - 0.5) * 0.01));
+      p.cpuTime += p.cpu * 10 * m.logical * (interval / 1000);
+      p.read = p.busy > 1 ? wave(`r${p.s.pid}`, 40e3 * p.busy, 40e3 * p.busy) : 0;
+      p.write = p.busy > 1 ? wave(`w${p.s.pid}`, 10e3 * p.busy, 10e3 * p.busy) : 0;
+      const net = p.net ? wave(`n${p.s.pid}`, p.net, p.net) : 0;
+      const g = p.gpu ? wave(`g${p.s.pid}`, p.gpu, p.gpu * 0.2) : 0;
+      if (p.engine.includes("3D")) gpu3d += g;
+      else gpuVideo += g;
+      cpu += p.cpu;
+      used += p.mem;
+      threads += p.threads;
+      handles += p.handles;
+      const d: Dyn = [
+        p.s.pid,
+        Math.round(p.cpu * 100) / 100,
+        Math.round(p.mem),
+        Math.round(p.mem * 1.4),
+        Math.round(p.mem * 1.2),
+        Math.round(p.read),
+        Math.round(p.write),
+        m.netPerProcess ? Math.round(net) : 0,
+        Math.round(g * 10) / 10,
+        p.gpu ? Math.round(p.mem * 0.6) : 0,
+        p.threads,
+        p.handles,
+        p.flags,
+        p.priority,
+        Math.round(p.cpuTime),
+        0,
+        0,
+      ];
+      const key = JSON.stringify(d);
+      if (full || sent.get(p.s.pid) !== key) {
+        sent.set(p.s.pid, key);
+        changed.push(d);
+      }
+      if (full) texts.push([p.s.pid, p.title, p.engine]);
+    }
+    system.cores = Array.from({ length: m.logical }, (_, i) => Math.min(100, wave(`core${i}`, cpu * (0.6 + (i % 4) * 0.25), 12, 0.5)));
+    system.cpu = system.cores.reduce((a, b) => a + b, 0) / m.logical;
+    system.cpuKernel = system.cpu * 0.3;
+    system.memory.available = m.memoryTotal - used - 3.1 * GB;
+    system.memory.commitTotal = used * 1.3 + 4 * GB;
+    system.memory.processes = procs.length;
+    system.memory.threads = threads;
+    system.memory.handles = handles;
+    system.gpus = [
+      {
+        id: "gpu0",
+        usage: Math.min(100, Math.max(gpu3d, gpuVideo)),
+        engines: [
+          { name: "3D", usage: Math.min(100, gpu3d) },
+          { name: "Copy", usage: wave("gcopy", 1, 1) },
+          { name: "Video Decode", usage: Math.min(100, gpuVideo) },
+          { name: "Video Encode", usage: 0 },
+          { name: "Compute", usage: wave("gcomp", 2, 2) },
+        ],
+        dedicatedUsed: wave("gded", 2.6 * GB, 0.2 * GB, 0.05),
+        sharedUsed: wave("gsh", 0.9 * GB, 0.1 * GB, 0.05),
+      },
+    ];
+    const t: Tick = {
+      seq: seq++,
+      time: Date.now(),
+      full: full && wantProcs,
+      system,
+      added: full && wantProcs ? procs.map((p) => p.s) : [],
+      removed: [],
+      changed: wantProcs ? changed : [],
+      texts: wantProcs ? texts : [],
+      costUs: Math.round(900 + r() * 400),
+    };
+    if (wantProcs) full = false;
+    if (channel) callbacks.get(channel.id)?.({ index: channel.index++, message: t });
+  };
+
+  const restart = () => {
+    window.clearInterval(timer);
+    if (interval > 0) timer = window.setInterval(tick, interval);
+  };
+
+  const end = (pid: number) => {
+    const i = procs.findIndex((p) => p.s.pid === pid);
+    if (i < 0) throw "The process has already ended.";
+    if (procs[i].s.critical) throw "Access denied: Windows protects this process. Restarting Tasq Studio as administrator may help.";
+    procs.splice(i, 1);
+    sent.delete(pid);
+    full = true;
+    tick();
+  };
+  const treeOf = (pid: number): number[] => {
+    const kids = procs.filter((p) => p.s.ppid === pid && p.s.pid !== pid).flatMap((p) => treeOf(p.s.pid));
+    return [...kids, pid];
+  };
+
+  const handlers: Record<string, (a: any) => unknown> = {
+    subscribe: ({ onTick }) => {
+      channel = { id: onTick.id, index: 0 };
+      full = true;
+      window.setTimeout(tick, 30);
+      restart();
+      return m;
+    },
+    set_interval: ({ ms }) => {
+      interval = ms;
+      restart();
+    },
+    set_view: ({ processes }) => {
+      if (processes && !wantProcs) full = true;
+      wantProcs = processes;
+    },
+    sample_now: () => tick(),
+    process_extra: ({ pid }) => {
+      const p = procs.find((x) => x.s.pid === pid);
+      return { commandLine: p ? `"${p.s.path}" --type=renderer --lang=en-GB` : null };
+    },
+    end_process: ({ pid }) => end(pid),
+    end_tree: ({ pid }) => {
+      const list = treeOf(pid);
+      for (const p of list) end(p);
+      return { ended: list.length, error: null };
+    },
+    tree_size: ({ pid }) => treeOf(pid).length,
+    suspend_process: ({ pid, resume }) => {
+      const p = procs.find((x) => x.s.pid === pid);
+      if (p) p.flags = resume ? p.flags & ~1 : p.flags | 1;
+      tick();
+    },
+    set_priority: ({ pid, class: c }) => {
+      const p = procs.find((x) => x.s.pid === pid);
+      if (p) p.priority = { realtime: 24, high: 13, aboveNormal: 10, normal: 8, belowNormal: 6, idle: 4 }[c as string] ?? 8;
+      tick();
+    },
+    get_affinity: () => [0xffff, 0xffff],
+    set_affinity: () => null,
+    set_efficiency: ({ pid, on }) => {
+      const p = procs.find((x) => x.s.pid === pid);
+      if (p) {
+        p.flags = on ? p.flags | 4 : p.flags & ~4;
+        p.priority = on ? 4 : 8;
+      }
+      tick();
+    },
+    run_task: ({ command }) => {
+      if (!command.trim()) throw "Type the name of a program, folder, document or website.";
+    },
+    relaunch_as_admin: () => {
+      throw "Not available in the browser preview";
+    },
+    "plugin:window|is_maximized": () => false,
+    "plugin:event|listen": () => nextCb++,
+    "plugin:event|unlisten": () => null,
+    "plugin:dialog|save": ({ options }) => `C:\\Users\\Alex\\Documents\\${options?.defaultPath ?? "export.csv"}`,
+    "plugin:opener|reveal_item_in_dir": () => null,
+    "plugin:opener|open_path": () => null,
+    "plugin:opener|open_url": () => null,
+  };
+  (window as any).__TAURI_MOCK_HANDLERS__ = handlers;
+  (window as any).__TAURI_INTERNALS__ = {
+    transformCallback: (cb: (e: unknown) => void) => {
+      const id = nextCb++;
+      callbacks.set(id, cb);
+      return id;
+    },
+    unregisterCallback: (id: number) => callbacks.delete(id),
+    invoke: async (cmd: string, args: any) => {
+      const handler = handlers[cmd];
+      if (!handler) {
+        if (cmd.startsWith("plugin:window|") || cmd.startsWith("plugin:webview|")) return null;
+        throw new Error(`Not available in the browser preview: ${cmd}`);
+      }
+      return handler(args ?? {});
+    },
+    metadata: { currentWindow: { label: "main" }, currentWebview: { windowLabel: "main", label: "main" } },
+  };
+}

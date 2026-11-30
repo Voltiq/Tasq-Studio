@@ -1,0 +1,304 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { CircleX, ListTree, Rows3, Search, SquareTerminal, X, LayoutList } from "lucide-react";
+import * as api from "../lib/api";
+import { COLUMN_BY_ID, type Column } from "../lib/columns";
+import * as f from "../lib/format";
+import { t } from "../lib/i18n";
+import { buildRows, displayName, groupMembers, type Row, type ViewMode } from "../lib/processes";
+import type { Prefs } from "../lib/settings";
+import { useStore } from "../lib/store";
+import { toast } from "../lib/toast";
+import { D, type Proc } from "../lib/types";
+import { cx, isEditableTarget } from "../lib/utils";
+import { ProcessTable } from "../components/ProcessTable";
+import { Button } from "../components/ui/Button";
+import type { MenuItem, MenuRequest } from "../components/ui/Menu";
+import { EndDialog, type EndRequest } from "../components/EndDialog";
+import { RunDialog } from "../components/RunDialog";
+
+export interface ProcessesPageProps {
+  prefs: Prefs;
+  setPrefs: (p: Partial<Prefs>) => void;
+  openMenu: (m: MenuRequest) => void;
+  /** Extra items for a process's context menu (properties, priority…), from later milestones. */
+  extraMenu?: (p: Proc, row: Row) => MenuItem[];
+  onOpen?: (p: Proc) => void;
+  focusSearch: number;
+  /** Bumped by Ctrl+N. */
+  runRequest: number;
+}
+
+export function ProcessesPage({ prefs, setPrefs, openMenu, extraMenu, onOpen, focusSearch, runRequest }: ProcessesPageProps) {
+  const store = useStore();
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<string | null>(null);
+  const [expanded, setExpanded] = useState<Set<string>>(() => new Set());
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
+  const [ending, setEnding] = useState<EndRequest | null>(null);
+  const [running, setRunning] = useState(false);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const tableWrap = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (focusSearch) {
+      searchRef.current?.focus();
+      searchRef.current?.select();
+    }
+  }, [focusSearch]);
+
+  useEffect(() => {
+    if (runRequest) setRunning(true);
+  }, [runRequest]);
+
+  const columns = useMemo(() => prefs.columns.map((id) => COLUMN_BY_ID.get(id)).filter(Boolean) as Column[], [prefs.columns]);
+  const sortColumn = COLUMN_BY_ID.get(prefs.sort.key) ?? COLUMN_BY_ID.get("cpu")!;
+
+  const rows = useMemo(
+    () => buildRows(store.procs, prefs.viewMode, prefs.sort, sortColumn.value, query, expanded, collapsed),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [store.version, prefs.viewMode, prefs.sort, query, expanded, collapsed, sortColumn],
+  );
+
+  const totals = useMemo(() => {
+    const s = store.system;
+    if (!s) return {} as Record<string, string>;
+    const m = s.memory;
+    const out: Record<string, string> = {
+      cpu: f.percent(s.cpu),
+      memory: m.total ? f.percent(((m.total - m.available) / m.total) * 100) : "",
+    };
+    if (s.disks.length) out.disk = f.percent(Math.max(...s.disks.map((d) => d.active)));
+    if (s.nets.length && store.machine) {
+      const speed = store.machine.nets.reduce((a, n) => a + n.linkSpeed, 0);
+      const used = s.nets.reduce((a, n) => a + n.sent + n.received, 0) * 8;
+      out.network = speed ? f.percent((used / speed) * 100) : "";
+    }
+    if (s.gpus.length) out.gpu = f.percent(Math.max(...s.gpus.map((g) => g.usage)));
+    return out;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [store.version]);
+
+  const row = selected ? rows.find((r) => r.key === selected) ?? null : null;
+  const proc = row?.proc ?? null;
+
+  const toggle = useCallback(
+    (key: string) => {
+      const treeLike = prefs.viewMode === "tree" || key.startsWith("s:");
+      const set = treeLike ? setCollapsed : setExpanded;
+      set((old) => {
+        const next = new Set(old);
+        if (next.has(key)) next.delete(key);
+        else next.add(key);
+        return next;
+      });
+    },
+    [prefs.viewMode],
+  );
+
+  const onSort = useCallback(
+    (id: string) => {
+      const c = COLUMN_BY_ID.get(id);
+      if (!c) return;
+      if (prefs.sort.key === id) setPrefs({ sort: { key: id, desc: !prefs.sort.desc } });
+      else setPrefs({ sort: { key: id, desc: !!c.descFirst } });
+    },
+    [prefs.sort, setPrefs],
+  );
+
+  const onResize = useCallback((id: string, width: number) => setPrefs({ widths: { ...prefs.widths, [id]: width } }), [prefs.widths, setPrefs]);
+
+  /** Asks to end a row: the whole app group in grouped mode, else the one process. */
+  const askEnd = useCallback(
+    (r: Row, tree: boolean) => {
+      const p = r.proc;
+      if (!p) return;
+      const members = groupMembers(p, store.procs, prefs.viewMode);
+      const req: EndRequest = { proc: p, members, tree, count: tree ? 0 : members.length };
+      if (tree) {
+        api.treeSize(p.pid).then((n) => {
+          const r2 = { ...req, count: n };
+          if (!prefs.confirmEnd && !p.critical) void endNow(r2);
+          else setEnding(r2);
+        });
+        return;
+      }
+      if (!prefs.confirmEnd && !p.critical) void endNow(req);
+      else setEnding(req);
+    },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [prefs.viewMode, prefs.confirmEnd],
+  );
+
+  async function endNow(req: EndRequest) {
+    const name = displayName(req.proc);
+    try {
+      if (req.tree) {
+        const r = await api.endTree(req.proc.pid, req.proc.started);
+        if (r.error) toast({ kind: "error", title: t("Couldn't end every process of {0}", name), description: r.error });
+        else toast({ kind: "success", title: t("Ended {0}", name), description: t("{0} processes ended", r.ended) });
+      } else {
+        // Children first, so a parent doesn't restart them.
+        const list = [...req.members].reverse();
+        let error: string | null = null;
+        for (const m of list) {
+          try {
+            await api.endProcess(m.pid, m.started);
+          } catch (e) {
+            const text = api.errorText(e);
+            if (!text.includes("already ended")) error ??= text;
+          }
+        }
+        if (error) toast({ kind: "error", title: t("Couldn't end {0}", name), description: error });
+        else toast({ kind: "success", title: t("Ended {0}", name) });
+      }
+    } finally {
+      setEnding(null);
+    }
+  }
+
+  const onMenu = useCallback(
+    (r: Row, x: number, y: number) => {
+      const p = r.proc;
+      if (!p) return;
+      const items: MenuItem[] = [
+        { label: t("End task"), icon: CircleX, shortcut: "Del", danger: true, onSelect: () => askEnd(r, false) },
+        { label: t("End process tree"), shortcut: "Shift+Del", danger: true, onSelect: () => askEnd(r, true) },
+        ...(extraMenu ? extraMenu(p, r) : []),
+      ];
+      openMenu({ items, x, y });
+    },
+    [askEnd, extraMenu, openMenu],
+  );
+
+  const onOpenRow = useCallback(
+    (r: Row) => {
+      if (r.proc && onOpen) onOpen(r.proc);
+      else if (r.hasChildren) toggle(r.key);
+    },
+    [onOpen, toggle],
+  );
+
+  const onKey = useCallback(
+    (e: React.KeyboardEvent, r: Row | null) => {
+      if (e.key === "Delete" && r?.proc) {
+        e.preventDefault();
+        askEnd(r, e.shiftKey);
+      }
+    },
+    [askEnd],
+  );
+
+  // Delete works from anywhere on the page, not just with the table focused.
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (isEditableTarget(e.target) || document.querySelector(".blanket")) return;
+      if (e.key === "Delete" && row?.proc && !tableWrap.current?.contains(e.target as Node)) {
+        e.preventDefault();
+        askEnd(row, e.shiftKey);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [row, askEnd]);
+
+  const modes: { id: ViewMode; label: string; icon: typeof Rows3 }[] = [
+    { id: "grouped", label: t("Grouped"), icon: LayoutList },
+    { id: "tree", label: t("Tree"), icon: ListTree },
+    { id: "list", label: t("List"), icon: Rows3 },
+  ];
+
+  const count = store.procs.size;
+  return (
+    <div className="page processes-page">
+      <div className="page-header">
+        <h1 className="page-title">{t("Processes")}</h1>
+        <div className={cx("search", query && "has-text")}>
+          <Search size={16} aria-hidden="true" />
+          <input
+            ref={searchRef}
+            type="search"
+            placeholder={t("Search by name, PID, path or user")}
+            aria-label={t("Search processes")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === "Escape" && query) {
+                e.stopPropagation();
+                setQuery("");
+              } else if (e.key === "ArrowDown" || e.key === "Enter") {
+                e.preventDefault();
+                tableWrap.current?.querySelector<HTMLElement>(".ptable")?.focus();
+                const first = rows.find((r) => r.kind === "proc" && r.match) ?? rows.find((r) => r.kind === "proc");
+                if (first) setSelected(first.key);
+              }
+            }}
+          />
+          {query && (
+            <button type="button" className="search-clear" aria-label={t("Clear search")} onClick={() => setQuery("")}>
+              <X size={14} />
+            </button>
+          )}
+          <kbd className="search-kbd" aria-hidden="true">
+            Ctrl+F
+          </kbd>
+        </div>
+        <div className="page-actions">
+          <div className="segmented" role="radiogroup" aria-label={t("Show processes as")}>
+            {modes.map((m) => (
+              <button
+                key={m.id}
+                type="button"
+                role="radio"
+                aria-checked={prefs.viewMode === m.id}
+                className={cx("segment", prefs.viewMode === m.id && "is-selected")}
+                onClick={() => setPrefs({ viewMode: m.id })}
+              >
+                <m.icon size={14} aria-hidden="true" />
+                {m.label}
+              </button>
+            ))}
+          </div>
+          <Button iconBefore={SquareTerminal} onClick={() => setRunning(true)} shortcut="Ctrl+N" tooltip={t("Start a program, open a folder or document")}>
+            {t("Run new task")}
+          </Button>
+          <Button appearance="danger" iconBefore={CircleX} disabled={!proc} onClick={() => row && askEnd(row, false)} shortcut="Del">
+            {t("End task")}
+          </Button>
+        </div>
+      </div>
+      <div className="panel table-panel" ref={tableWrap}>
+        <ProcessTable
+          label={t("Processes")}
+          rows={rows}
+          columns={columns}
+          widths={prefs.widths}
+          sort={prefs.sort}
+          totals={totals}
+          totalMemory={store.system?.memory.total ?? 0}
+          showHeat={prefs.heat}
+          selected={selected}
+          onSelect={setSelected}
+          onToggle={toggle}
+          onSort={onSort}
+          onResize={onResize}
+          onOpen={onOpenRow}
+          onMenu={onMenu}
+          onKey={onKey}
+        />
+        {query && !rows.some((r) => r.kind === "proc") && (
+          <div className="table-empty">{t("No process matches “{0}”", query)}</div>
+        )}
+      </div>
+      <div className="statusbar" aria-live="off">
+        <span>{t("{0} processes", f.num(count))}</span>
+        {proc && (
+          <span className="statusbar-selected">
+            {displayName(proc)} · PID {proc.pid} · {f.memory(proc.d[D.mem])}
+          </span>
+        )}
+      </div>
+      {ending && <EndDialog request={ending} onConfirm={() => endNow(ending)} onClose={() => setEnding(null)} />}
+      {running && <RunDialog onClose={() => setRunning(false)} elevated={!!store.machine?.elevated} />}
+    </div>
+  );
+}

@@ -1,0 +1,121 @@
+# Tasq Studio — Roadmap
+
+A fast, Graphiq-styled task manager and system monitor for Windows, built with Tauri 2, Rust and React.
+`[x]` = done, `[ ]` = to do. Work top to bottom: each milestone builds on the one before it.
+
+**Ground rules for every milestone**
+
+- **Cheap to leave open.** Everything is sampled in Rust on one background thread, with as few system calls
+  as possible (one `NtQuerySystemInformation` call returns every process); the interface only gets what
+  changed. Measure idle CPU and memory after each milestone and write the numbers down here.
+- **Numbers must match Windows.** Memory is the private working set, as Task Manager shows; CPU is the share
+  of all logical processors; each column says in its tooltip what it counts.
+- **Never surprise.** Ending a process asks first (unless turned off), says what will be lost, and never
+  touches a critical system process without a second warning.
+
+---
+
+## v0.1 — Foundation
+
+### Backend (Rust)
+- [x] Sampler thread: one `NtQuerySystemInformation(SystemProcessInformation)` call per tick gives every
+      process with its threads, handles, times, memory and I/O counters
+- [x] CPU % per process from kernel + user time deltas over all logical processors
+- [x] Memory: private working set (Task Manager's "Memory" column), working set, commit (private bytes)
+- [x] Static details looked up once per process (keyed by PID + start time, so a reused PID is a new process):
+      full path, command line, user, description and publisher from the file's version info
+- [x] **Diffed updates**: each tick sends only added processes, removed PIDs and the values that changed,
+      as compact arrays; system totals ride along
+- [x] Refresh speed: 0.5 s, 1 s, 2 s, 5 s, or paused; F5 samples once
+- [x] End task (`TerminateProcess`), with a clear error when Windows refuses
+
+### Frontend (React + Graphiq design system)
+- [x] Own title bar (icon, name, minimise / maximise / close), Graphite (dark) and Porcelain (light) themes
+- [x] Left navigation in the Graphiq look: Processes, Performance, … (later pages say they are coming)
+- [x] Virtualized process list: only the rows on screen are in the DOM; 28 px rows; smooth with 1,000+ rows
+- [x] Sortable columns (click, again to reverse), heat shading of busy cells like Task Manager
+- [x] Search box (name, PID, path, description, user); `Ctrl+F` focuses it
+- [x] Status bar: process count, CPU, memory, refresh speed
+- [x] Browser mock backend (`npm run dev` → localhost:1420) with a believable, moving process list
+- [x] Unit tests: delta maths, diffing, record parsing (`cargo test`); formatting and the store (`vitest`)
+
+**Measured (v0.1, release build):** one sample of ~300 processes with their windows and efficiency
+state takes **2.6 ms** on the sampler thread (`cargo test --release sample_cost -- --ignored --nocapture`),
+under 0.3 % of one core at the default 1 s refresh.
+
+## v0.2 — Process tree and actions
+- [ ] Tree view: children under their parent (start-time checked, so an orphan whose parent PID was reused
+      is not adopted); expand / collapse, expand all; tree rows sum their children's CPU and memory
+- [ ] Grouping like Task Manager: Apps (a visible window), Background processes, Windows processes
+- [ ] Status: Suspended (every thread suspended), Not responding (hung window), Efficiency mode
+- [ ] Process icons from each executable, cached per path
+- [ ] Context menu: End task, End process tree, Suspend / Resume, Efficiency mode, Set priority, Set
+      affinity (per logical processor), Open file location, Copy details, Properties
+- [ ] Properties panel: path, command line, user, start time and running time, parent, priority, threads,
+      handles, memory breakdown, I/O totals, architecture, elevation
+- [ ] Ending protected Windows processes (csrss, wininit, smss, lsass, services…) needs a second confirmation
+- [ ] Run new task (`Ctrl+N`), optionally as administrator; "Restart as administrator" for full access
+
+## v0.3 — Performance graphs
+- [ ] CPU: overall graph, one small graph per logical processor (toggle), speed, base speed, sockets / cores
+      / logical processors, processes, threads, handles, up time, CPU name
+- [ ] Memory: in use, available, committed / limit, cached, paged / non-paged pool, composition bar
+      (in use · modified · standby · free), memory speed and slots from SMBIOS
+- [ ] Disks: active time, read and write rates, response time per physical disk (PDH), model, SSD / HDD,
+      capacity
+- [ ] Network: send / receive per adapter (`GetIfTable2`), link speed, adapter name and type, IPv4 / IPv6
+      addresses
+- [ ] Canvas line graphs (HiDPI, theme-aware, no chart library), 60 s window; sidebar mini sparklines
+- [ ] Measured: idle CPU and memory of the app with the Performance tab open
+
+## v0.4 — GPU
+- [ ] GPU engines per adapter from PDH `GPU Engine(*)\Utilization Percentage` (3D, Copy, Video Decode,
+      Video Encode, Compute…), adapter names and dedicated memory from DXGI
+- [ ] Per-process GPU % (busiest engine) and GPU engine column, dedicated GPU memory per process
+- [ ] GPU page in Performance: utilisation per engine type, dedicated and shared memory graphs
+
+## v0.5 — Disk and network per process
+- [ ] Per-process disk: read + write rate from the I/O counters (labelled honestly: files and devices)
+- [ ] Per-process network: ETW `Microsoft-Windows-Kernel-Network` session (as administrator); without
+      admin the column explains why it's empty and offers to restart elevated
+- [ ] Network connections per process (TCP / UDP tables): local and remote address, state
+
+## v0.6 — Startup apps, services, users
+- [ ] Startup apps: registry Run keys (user and machine, 32- and 64-bit) and Startup folders, with publisher,
+      status from `StartupApproved`, enable / disable, open location
+- [ ] Services: name, description, status, start type, PID, group; start / stop / restart; open Services;
+      filter running / stopped
+- [ ] Users: one row per signed-in session with its CPU, memory, disk and network; expand to its processes
+
+## v0.7 — Columns, history and alerts
+- [ ] Column chooser: show / hide and reorder columns, widths remembered; Details-style extra columns
+      (PID, threads, handles, session, priority, working set, commit, I/O reads / writes, start time…)
+- [ ] App history: CPU time, disk and network used per app, kept across runs (since a reset date)
+- [ ] Longer graph history: 1 min / 5 min / 1 h ranges
+- [ ] Resource-hog alerts: a process above X % CPU or Y GB memory for Z seconds, system memory above N %;
+      in-app toast and Windows notification, with the process to jump to; alerts log
+
+## v0.8 — Everyday use
+- [ ] Settings: theme, accent, refresh speed, units, default tab, confirmations, close to tray, start
+      minimised, start with Windows
+- [ ] Tray icon with live CPU / memory tooltip; close to tray; left click restores
+- [ ] Always on top; mini mode (a small always-on-top window with CPU, memory, disk, network and GPU)
+- [ ] Keyboard shortcuts everywhere and a shortcut sheet (`?`)
+- [ ] Export the process list (CSV, JSON) and performance history (CSV)
+- [ ] Hidden or minimised: the interface stops getting process lists; only totals (and alerts) are sampled
+
+## v0.9 — Languages
+- [ ] English, German, Spanish and French, following Windows or chosen in Settings; numbers and dates follow
+- [ ] `npm test` fails when a string has no translation
+
+## v1.0 — Release
+- [ ] Public repository under Voltiq, MIT license
+- [ ] CI (tests, type check, release build) and a release workflow for `vX.Y.Z` tags: NSIS installer,
+      signed update files and `latest.json`
+- [ ] Updates: daily quiet check at start, Settings › Updates on demand, signed, passive install, restart
+- [ ] README with download, features, building, releasing
+
+## Later
+- [ ] Handles and modules (DLLs) per process
+- [ ] Per-thread view with stacks
+- [ ] Remote machine monitoring

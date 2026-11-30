@@ -1,0 +1,40 @@
+/* The Tauri commands, typed. In a plain browser `mock.ts` answers them. */
+
+import { Channel, invoke } from "@tauri-apps/api/core";
+import { store } from "./store";
+import type { Machine, Tick } from "./types";
+
+let channel: Channel<Tick> | null = null;
+
+/** Starts receiving ticks into the store. */
+export async function connect(): Promise<void> {
+  channel = new Channel<Tick>();
+  channel.onmessage = (tick) => store.apply(tick);
+  const machine = await invoke<Machine>("subscribe", { onTick: channel });
+  store.setMachine(machine);
+}
+
+export const setIntervalMs = (ms: number) => invoke<void>("set_interval", { ms });
+export const setView = (processes: boolean) => invoke<void>("set_view", { processes });
+export const sampleNow = () => invoke<void>("sample_now");
+
+export const processExtra = (pid: number) => invoke<{ commandLine: string | null }>("process_extra", { pid });
+export const endProcess = (pid: number, started: number) => invoke<void>("end_process", { pid, started });
+export const endTree = (pid: number, started: number) => invoke<{ ended: number; error: string | null }>("end_tree", { pid, started });
+export const treeSize = (pid: number) => invoke<number>("tree_size", { pid });
+export const suspendProcess = (pid: number, started: number, resume: boolean) =>
+  invoke<void>("suspend_process", { pid, started, resume });
+export type PriorityName = "realtime" | "high" | "aboveNormal" | "normal" | "belowNormal" | "idle";
+export const setPriority = (pid: number, started: number, cls: PriorityName) => invoke<void>("set_priority", { pid, started, class: cls });
+export const getAffinity = (pid: number, started: number) => invoke<[number, number]>("get_affinity", { pid, started });
+export const setAffinity = (pid: number, started: number, mask: number) => invoke<void>("set_affinity", { pid, started, mask });
+export const setEfficiency = (pid: number, started: number, on: boolean) => invoke<void>("set_efficiency", { pid, started, on });
+export const runTask = (command: string, admin: boolean) => invoke<void>("run_task", { command, admin });
+export const relaunchAsAdmin = () => invoke<void>("relaunch_as_admin");
+
+/** Text of an error thrown by a command (a string from Rust, or an Error). */
+export function errorText(e: unknown): string {
+  if (typeof e === "string") return e;
+  if (e instanceof Error) return e.message;
+  return String(e);
+}
