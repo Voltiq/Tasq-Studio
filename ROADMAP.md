@@ -69,10 +69,10 @@ under 0.3 % of one core at the default 1 s refresh.
 - [ ] Measured: idle CPU and memory of the app with the Performance tab open (done with the release build, see v1.0)
 
 ## v0.4 — GPU
-- [ ] GPU engines per adapter from PDH `GPU Engine(*)\Utilization Percentage` (3D, Copy, Video Decode,
+- [x] GPU engines per adapter from PDH `GPU Engine(*)\Utilization Percentage` (3D, Copy, Video Decode,
       Video Encode, Compute…), adapter names and dedicated memory from DXGI
-- [ ] Per-process GPU % (busiest engine) and GPU engine column, dedicated GPU memory per process
-- [ ] GPU page in Performance: utilisation per engine type, dedicated and shared memory graphs
+- [x] Per-process GPU % (busiest engine) and GPU engine column, dedicated GPU memory per process
+- [x] GPU page in Performance: utilisation per engine type, dedicated and shared memory graphs
 
 ## v0.5 — Disk and network per process
 - [ ] Per-process disk: read + write rate from the I/O counters (labelled honestly: files and devices)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 — 2026-11-30
+
+### Added
+- **GPU**: each process's use of its busiest GPU engine, which engine that is ("GPU 0 - 3D",
+  "GPU 0 - Video Decode") and its dedicated GPU memory, from the same counters Task Manager reads.
+- **GPU page** in Performance: the four busiest engine types with their own graphs, dedicated and shared
+  memory in use, the adapter's name, memory sizes and driver version (from DXGI). Software renderers are
+  left out.
+
 ## 0.3.0 — 2026-11-30
 
 ### Added
