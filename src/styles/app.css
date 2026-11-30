@@ -1294,3 +1294,71 @@ body {
 .statusbar-selected svg {
   vertical-align: -2px;
 }
+
+/* ----- Columns dialog, alerts ----- */
+
+.column-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 22rem;
+  margin: 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.column-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 2rem;
+  padding: 0 var(--space-050) 0 var(--space-100);
+  border-radius: var(--r-sm);
+}
+
+.column-list li:hover {
+  background: var(--wash);
+}
+
+.column-list .check-row {
+  color: var(--text);
+}
+
+.column-moves {
+  display: flex;
+  gap: 2px;
+}
+
+.modal-footer .footer-start {
+  margin-right: auto;
+}
+
+.alert-rule {
+  display: flex;
+  align-items: center;
+  gap: var(--space-075);
+}
+
+.number-input {
+  width: 4.75rem;
+  height: 2rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.alert-log summary {
+  color: var(--text-subtle);
+  cursor: pointer;
+}
+
+.alert-log ul {
+  margin: var(--space-100) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--font-size-small);
+}
+
+.alert-log li {
+  padding: 3px 0;
+  border-bottom: 1px solid var(--line);
+}

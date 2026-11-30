@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { CircleX, Copy, Cpu, FolderOpen, Gauge, Globe, Info, Leaf, ListTree, Pause, Play, Rows3, Search, SquareTerminal, X, LayoutList } from "lucide-react";
+import { Columns3, CircleX, Copy, Cpu, FolderOpen, Gauge, Globe, Info, Leaf, ListTree, Pause, Play, Rows3, Search, SquareTerminal, X, LayoutList } from "lucide-react";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import * as api from "../lib/api";
 import { COLUMN_BY_ID, type Column } from "../lib/columns";
@@ -17,6 +17,7 @@ import type { MenuItem, MenuRequest } from "../components/ui/Menu";
 import { EndDialog, type EndRequest } from "../components/EndDialog";
 import { RunDialog } from "../components/RunDialog";
 import { AffinityDialog } from "../components/AffinityDialog";
+import { ColumnsDialog } from "../components/ColumnsDialog";
 import { copyText, PropertiesPanel } from "../components/PropertiesPanel";
 
 export interface ProcessesPageProps {
@@ -40,6 +41,7 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
   const [running, setRunning] = useState(false);
   const [props, setProps] = useState<{ pid: number; started: number } | null>(null);
   const [affinity, setAffinity] = useState<Proc | null>(null);
+  const [choosing, setChoosing] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
   const tableWrap = useRef<HTMLDivElement>(null);
 
@@ -369,6 +371,9 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
               </button>
             ))}
           </div>
+          <Button iconBefore={Columns3} onClick={() => setChoosing(true)} tooltip={t("Choose the columns to show")}>
+            {t("Columns")}
+          </Button>
           <Button iconBefore={SquareTerminal} onClick={() => setRunning(true)} shortcut="Ctrl+N" tooltip={t("Start a program, open a folder or document")}>
             {t("Run new task")}
           </Button>
@@ -425,6 +430,7 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
       {ending && <EndDialog request={ending} onConfirm={() => endNow(ending)} onClose={() => setEnding(null)} />}
       {running && <RunDialog onClose={() => setRunning(false)} elevated={!!store.machine?.elevated} />}
       {affinity && <AffinityDialog proc={affinity} onClose={() => setAffinity(null)} />}
+      {choosing && <ColumnsDialog columns={prefs.columns} onSave={(columns) => setPrefs({ columns })} onClose={() => setChoosing(false)} />}
     </div>
   );
 }

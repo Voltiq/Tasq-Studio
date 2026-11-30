@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.7.0 — 2026-11-30
+
+### Added
+- **Columns**: choose which of 25 columns the process list shows and in what order (PID, image name,
+  user, description, publisher, path, window title, threads, handles, priority, working set, commit size,
+  CPU time, start time, architecture, elevation, session, GPU engine and memory…). Widths are remembered;
+  double-click a column's edge to reset it.
+- **App history**: CPU time, disk read and written, network and GPU time per program, added up from every
+  sample while Tasq Studio runs (in the background too) and kept across runs, with the date counting began
+  and a way to start again.
+- **Alerts**: Tasq Studio says when a process uses more than a set share of CPU or amount of memory for a
+  number of seconds, or when the whole processor or memory is under pressure. In the window it's a message
+  with a button to the process; with the window hidden it's a Windows notification. Each alert fires once,
+  and again only after the value has dropped back. Settings › Alerts sets the limits and lists recent alerts.
+
 ## 0.6.0 — 2026-11-30
 
 ### Added

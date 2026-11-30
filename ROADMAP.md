@@ -88,11 +88,11 @@ under 0.3 % of one core at the default 1 s refresh.
 - [x] Users: one row per signed-in session with its CPU, memory, disk and network; expand to its processes
 
 ## v0.7 — Columns, history and alerts
-- [ ] Column chooser: show / hide and reorder columns, widths remembered; Details-style extra columns
+- [x] Column chooser: show / hide and reorder columns, widths remembered; Details-style extra columns
       (PID, threads, handles, session, priority, working set, commit, I/O reads / writes, start time…)
-- [ ] App history: CPU time, disk and network used per app, kept across runs (since a reset date)
-- [ ] Longer graph history: 1 min / 5 min / 1 h ranges
-- [ ] Resource-hog alerts: a process above X % CPU or Y GB memory for Z seconds, system memory above N %;
+- [x] App history: CPU time, disk and network used per app, kept across runs (since a reset date)
+- [x] Longer graph history: 1 min / 5 min / 1 h ranges
+- [x] Resource-hog alerts: a process above X % CPU or Y GB memory for Z seconds, system memory above N %;
       in-app toast and Windows notification, with the process to jump to; alerts log
 
 ## v0.8 — Everyday use

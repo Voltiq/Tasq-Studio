@@ -445,10 +445,11 @@ impl Sampler {
                 let pairs: Vec<(&ProcStatic, &Dyn)> =
                     tick.changed.iter().filter_map(|d| self.tracked.get(&d.0).map(|t| (&t.stat, d))).collect();
                 // Rows that didn't change this tick still count.
+                let changed: std::collections::HashSet<u32> = tick.changed.iter().map(|d| d.0).collect();
                 let unchanged: Vec<(&ProcStatic, &Dyn)> = if want {
                     self.tracked
                         .values()
-                        .filter(|t| !tick.changed.iter().any(|d| d.0 == t.stat.pid))
+                        .filter(|t| !changed.contains(&t.stat.pid))
                         .filter_map(|t| t.sent.as_ref().map(|d| (&t.stat, d)))
                         .collect()
                 } else {

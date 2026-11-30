@@ -234,6 +234,12 @@ const SERVICES: [string, string, string, string, string][] = [
 export function installMockBackend() {
   const startup = { Spotify: false, Steam: true, Teams: true };
   const serviceState: Record<string, string> = {};
+  let alertRules = [
+    { id: "process-cpu", kind: "processCpu", threshold: 80, seconds: 30, enabled: true },
+    { id: "process-memory", kind: "processMemory", threshold: 4, seconds: 10, enabled: true },
+    { id: "system-cpu", kind: "systemCpu", threshold: 95, seconds: 60, enabled: false },
+    { id: "system-memory", kind: "systemMemory", threshold: 90, seconds: 30, enabled: true },
+  ];
   const procs = build();
   const m = machine();
   const callbacks = new Map<number, (e: unknown) => void>();
@@ -472,6 +478,30 @@ export function installMockBackend() {
     service_action: ({ name, action }) => {
       serviceState[name] = action === "stop" ? "stopped" : "running";
     },
+    usage_history: () => ({
+      since: now0 - 9 * 86400e3,
+      entries: procs
+        .filter((p) => p.busy > 0.3 && p.s.path)
+        .filter((p, i, all) => all.findIndex((q) => q.s.path === p.s.path) === i)
+        .map((p) => ({
+          key: p.s.path.toLowerCase(),
+          name: p.s.description || p.s.name,
+          path: p.s.path,
+          cpuSeconds: p.busy * 3600 * 4,
+          readBytes: p.busy * 2e9,
+          writeBytes: p.busy * 6e8,
+          netBytes: p.net * 20000,
+          gpuSeconds: p.gpu * 600,
+          lastSeen: Date.now() - Math.floor(p.busy * 1e6),
+        })),
+    }),
+    reset_usage_history: () => null,
+    alert_rules: () => alertRules,
+    set_alert_rules: ({ rules }) => {
+      alertRules = rules;
+    },
+    alert_log: () => [{ id: 1, time: Date.now() - 3600e3, rule: "process-cpu", kind: "processCpu", pid: 4242, started: 0, name: "rustc.exe", value: 92 }],
+    set_window_visible: () => null,
     user_sessions: () => [{ id: 1, user: "Alex", domain: "DESKTOP-EXAMPLE", state: "Active", station: "Console" }],
     connections: ({ pid }) => {
       const p = procs.find((x) => x.s.pid === pid);

@@ -16,13 +16,17 @@ import { Menu, type MenuRequest } from "./components/ui/Menu";
 import { TooltipLayer } from "./components/ui/Tooltip";
 import { IconButton } from "./components/ui/Button";
 import { Select } from "./components/ui/Select";
-import { EmptyState } from "./components/ui/Feedback";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ProcessesPage } from "./pages/ProcessesPage";
 import { PerformancePage } from "./pages/PerformancePage";
 import { StartupPage } from "./pages/StartupPage";
 import { ServicesPage } from "./pages/ServicesPage";
 import { UsersPage } from "./pages/UsersPage";
+import { HistoryPage } from "./pages/HistoryPage";
+import { AlertsSection, alertDetail, alertTitle } from "./components/AlertsSection";
+import { listen } from "@tauri-apps/api/event";
+import { invoke } from "@tauri-apps/api/core";
+import type { AlertEvent } from "./lib/types";
 
 const PAGE_KEYS: Page[] = ["processes", "performance", "history", "startup", "users", "services"];
 const COMPACT = "tasq-studio.navCompact";
@@ -90,9 +94,25 @@ export default function App() {
     return () => document.removeEventListener("visibilitychange", onVis);
   }, []);
   useEffect(() => {
-    const needs = visible && (page === "processes" || page === "users" || page === "history");
+    const needs = visible && (page === "processes" || page === "users");
     void api.setView(needs).catch(() => {});
+    void invoke("set_window_visible", { visible }).catch(() => {});
   }, [visible, page]);
+
+  // Alerts from the sampler, while the window is on screen (otherwise Windows shows them).
+  useEffect(() => {
+    const un = listen<AlertEvent>("alert", ({ payload: e }) => {
+      toast({
+        kind: "warning",
+        title: alertTitle(e),
+        description: alertDetail(e),
+        action: e.pid ? { label: t("Show"), run: () => goToProcess(e.pid) } : undefined,
+      });
+    });
+    return () => {
+      void un.then((f) => f());
+    };
+  }, [goToProcess]);
 
   // ----- Keyboard shortcuts -----
   useEffect(() => {
@@ -178,9 +198,7 @@ export default function App() {
           ) : page === "users" ? (
             <UsersPage prefs={prefs} onOpenProcess={goToProcess} />
           ) : (
-            <div className="page">
-              <EmptyState icon={PAGE_INFO[page].icon} title={PAGE_INFO[page].label()}>{t("Coming in a later version.")}</EmptyState>
-            </div>
+            <HistoryPage openMenu={setMenu} visible={visible} />
           )}
           <footer className="appbar">
             <span className="appbar-stat" data-tooltip={t("Processor use")}>
@@ -215,7 +233,14 @@ export default function App() {
         </main>
       </div>
       {settings && (
-        <SettingsDialog prefs={prefs} setPrefs={setPrefs} theme={themePref} setTheme={setThemePref} onClose={() => setSettings(false)} />
+        <SettingsDialog
+          prefs={prefs}
+          setPrefs={setPrefs}
+          theme={themePref}
+          setTheme={setThemePref}
+          onClose={() => setSettings(false)}
+          extra={<AlertsSection />}
+        />
       )}
       {menu && <Menu request={menu} onClose={() => setMenu(null)} />}
       <TooltipLayer />

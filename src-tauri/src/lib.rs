@@ -1,9 +1,11 @@
 //! Tasq Studio: the Tauri commands the interface calls, and start-up.
 
 mod actions;
+mod alerts;
 mod conns;
 mod etw;
 mod gpu;
+mod history;
 mod icons;
 mod net;
 mod nt;
@@ -27,6 +29,76 @@ use tauri::{Manager, State};
 struct App {
     shared: Arc<Shared>,
     icons: parking_lot::Mutex<icons::IconCache>,
+    history: Arc<parking_lot::Mutex<history::History>>,
+    alerts: Arc<parking_lot::Mutex<alerts::Alerts>>,
+    /// The window is on screen: alerts show in it rather than as Windows notifications.
+    visible: Arc<std::sync::atomic::AtomicBool>,
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0)
+}
+
+#[tauri::command]
+fn usage_history(app: State<App>) -> history::Usage {
+    app.history.lock().usage()
+}
+
+#[tauri::command]
+fn reset_usage_history(app: State<App>) {
+    let mut h = app.history.lock();
+    h.reset(now_ms());
+    let _ = h.save();
+}
+
+fn rules_file() -> std::path::PathBuf {
+    history::data_dir().join("alerts.json")
+}
+
+fn load_rules() -> Vec<alerts::Rule> {
+    std::fs::read_to_string(rules_file()).ok().and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_else(alerts::default_rules)
+}
+
+#[tauri::command]
+fn alert_rules(app: State<App>) -> Vec<alerts::Rule> {
+    app.alerts.lock().rules.clone()
+}
+
+#[tauri::command]
+fn set_alert_rules(app: State<App>, rules: Vec<alerts::Rule>) -> Result<(), String> {
+    let _ = std::fs::create_dir_all(history::data_dir());
+    std::fs::write(rules_file(), serde_json::to_vec_pretty(&rules).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    app.alerts.lock().rules = rules;
+    Ok(())
+}
+
+#[tauri::command]
+fn alert_log(app: State<App>) -> Vec<alerts::Event> {
+    app.alerts.lock().log.clone()
+}
+
+#[tauri::command]
+fn set_window_visible(app: State<App>, visible: bool) {
+    app.visible.store(visible, Ordering::Relaxed);
+}
+
+/// A Windows notification, shown under the app's name (the installer registers its app ID).
+fn notify(title: &str, body: &str) {
+    #[cfg(windows)]
+    {
+        let _ = tauri_winrt_notification::Toast::new(history::APP_ID).title(title).text1(body).show();
+    }
+    #[cfg(not(windows))]
+    let _ = (title, body);
+}
+
+fn alert_text(e: &alerts::Event) -> (String, String) {
+    match e.kind.as_str() {
+        "processCpu" => (format!("{} is using a lot of CPU", e.name), format!("{:.0}% of all processors (PID {})", e.value, e.pid)),
+        "processMemory" => (format!("{} is using a lot of memory", e.name), format!("{:.1} GB (PID {})", e.value, e.pid)),
+        "systemCpu" => ("The processor is very busy".into(), format!("{:.0}% in use", e.value)),
+        _ => ("Memory is running low".into(), format!("{:.0}% in use", e.value)),
+    }
 }
 
 /// Icons of program files, as PNG data URLs (None where a file has none). Off the main thread.
@@ -253,13 +325,47 @@ fn bring_to_front(app: &tauri::AppHandle) {
 pub fn run() {
     wait_for_previous();
     let shared = sampler::start();
+    let history = Arc::new(parking_lot::Mutex::new(history::History::load(shared.machine.logical, now_ms())));
+    let alerts = Arc::new(parking_lot::Mutex::new(alerts::Alerts::new(load_rules())));
+    let visible = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let saved = history.clone();
+    {
+        let h = history.clone();
+        std::thread::spawn(move || loop {
+            std::thread::sleep(std::time::Duration::from_secs(300));
+            let mut h = h.lock();
+            if h.dirty {
+                let _ = h.save();
+            }
+        });
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| bring_to_front(app)))
         .plugin(tauri_plugin_updater::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
-        .manage(App { shared, icons: Default::default() })
+        .setup({
+            let (shared, history, alerts, visible) = (shared.clone(), history.clone(), alerts.clone(), visible.clone());
+            move |app| {
+                use tauri::Emitter;
+                let handle = app.handle().clone();
+                // Usage history and alerts see every tick, shown or not.
+                shared.observers.lock().push(Box::new(move |o: &sampler::Observation| {
+                    history.lock().observe(o);
+                    for e in alerts.lock().check(o) {
+                        if visible.load(Ordering::Relaxed) {
+                            let _ = handle.emit("alert", &e);
+                        } else {
+                            let (title, body) = alert_text(&e);
+                            notify(&title, &body);
+                        }
+                    }
+                }));
+                Ok(())
+            }
+        })
+        .manage(App { shared, icons: Default::default(), history: history.clone(), alerts, visible })
         .invoke_handler(tauri::generate_handler![
             subscribe,
             set_interval,
@@ -284,13 +390,20 @@ pub fn run() {
             services,
             service_action,
             user_sessions,
+            usage_history,
+            reset_usage_history,
+            alert_rules,
+            set_alert_rules,
+            alert_log,
+            set_window_visible,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
-        .run(|_, event| {
+        .run(move |_, event| {
             if let tauri::RunEvent::Exit = event {
                 // Windows keeps an event session running after its owner exits; stop it.
                 etw::stop();
+                let _ = saved.lock().save();
             }
         });
 }
