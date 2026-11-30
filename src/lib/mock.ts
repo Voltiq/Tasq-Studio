@@ -502,6 +502,10 @@ export function installMockBackend() {
     },
     alert_log: () => [{ id: 1, time: Date.now() - 3600e3, rule: "process-cpu", kind: "processCpu", pid: 4242, started: 0, name: "rustc.exe", value: 92 }],
     set_window_visible: () => null,
+    set_close_to_tray: () => null,
+    get_autostart: () => false,
+    set_autostart: () => null,
+    write_text_file: ({ path, contents }) => console.info(`Would write ${contents.length} characters to ${path}`),
     user_sessions: () => [{ id: 1, user: "Alex", domain: "DESKTOP-EXAMPLE", state: "Active", station: "Console" }],
     connections: ({ pid }) => {
       const p = procs.find((x) => x.s.pid === pid);

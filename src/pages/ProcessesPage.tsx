@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Columns3, CircleX, Copy, Cpu, FolderOpen, Gauge, Globe, Info, Leaf, ListTree, Pause, Play, Rows3, Search, SquareTerminal, X, LayoutList } from "lucide-react";
+import { Columns3, CircleX, Copy, Download, FileJson, FileSpreadsheet, Cpu, FolderOpen, Gauge, Globe, Info, Leaf, ListTree, Pause, Play, Rows3, Search, SquareTerminal, X, LayoutList } from "lucide-react";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import * as api from "../lib/api";
 import { COLUMN_BY_ID, type Column } from "../lib/columns";
@@ -18,6 +18,7 @@ import { EndDialog, type EndRequest } from "../components/EndDialog";
 import { RunDialog } from "../components/RunDialog";
 import { AffinityDialog } from "../components/AffinityDialog";
 import { ColumnsDialog } from "../components/ColumnsDialog";
+import { processesCsv, processesJson, saveText, stamp } from "../lib/exporter";
 import { copyText, PropertiesPanel } from "../components/PropertiesPanel";
 
 export interface ProcessesPageProps {
@@ -29,9 +30,11 @@ export interface ProcessesPageProps {
   runRequest: number;
   /** Another page asked to show this process. */
   revealRequest: { pid: number; n: number } | null;
+  /** Bumped by Ctrl+E. */
+  exportRequest: number;
 }
 
-export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runRequest, revealRequest }: ProcessesPageProps) {
+export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runRequest, revealRequest, exportRequest }: ProcessesPageProps) {
   const store = useStore();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -291,6 +294,31 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [revealRequest]);
 
+  async function doExport(kind: "csv" | "json") {
+    const procs = [...store.procs.values()].sort((a, b) => b.d[D.cpu] - a.d[D.cpu]);
+    try {
+      const path = await saveText(`${t("Processes")} ${stamp()}.${kind}`, kind === "csv" ? processesCsv(procs, columns) : processesJson(procs), kind);
+      if (path) toast({ kind: "success", title: t("Exported {0} processes", procs.length), description: path });
+    } catch (e) {
+      toast({ kind: "error", title: t("Couldn't export"), description: api.errorText(e) });
+    }
+  }
+
+  const exportMenu = (anchor: HTMLElement) =>
+    openMenu({
+      anchor,
+      align: "end",
+      items: [
+        { label: t("CSV for Excel"), icon: FileSpreadsheet, onSelect: () => void doExport("csv") },
+        { label: t("JSON"), icon: FileJson, onSelect: () => void doExport("json") },
+      ],
+    });
+
+  useEffect(() => {
+    if (exportRequest) void doExport("csv");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [exportRequest]);
+
   const onKey = useCallback(
     (e: React.KeyboardEvent, r: Row | null) => {
       if (e.key === "Delete" && r?.proc) {
@@ -373,6 +401,9 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
           </div>
           <Button iconBefore={Columns3} onClick={() => setChoosing(true)} tooltip={t("Choose the columns to show")}>
             {t("Columns")}
+          </Button>
+          <Button iconBefore={Download} onClick={(e) => exportMenu(e.currentTarget)} tooltip={t("Export the process list")} shortcut="Ctrl+E">
+            {t("Export")}
           </Button>
           <Button iconBefore={SquareTerminal} onClick={() => setRunning(true)} shortcut="Ctrl+N" tooltip={t("Start a program, open a folder or document")}>
             {t("Run new task")}

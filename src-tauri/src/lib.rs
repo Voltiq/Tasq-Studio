@@ -16,6 +16,7 @@ mod sampler;
 mod services;
 mod startup;
 mod system;
+mod tray;
 mod users;
 mod wins;
 
@@ -33,6 +34,38 @@ struct App {
     alerts: Arc<parking_lot::Mutex<alerts::Alerts>>,
     /// The window is on screen: alerts show in it rather than as Windows notifications.
     visible: Arc<std::sync::atomic::AtomicBool>,
+    /// Closing the window hides it in the notification area instead.
+    close_to_tray: std::sync::atomic::AtomicBool,
+}
+
+#[tauri::command]
+fn set_close_to_tray(app: State<App>, on: bool) {
+    app.close_to_tray.store(on, Ordering::Relaxed);
+}
+
+#[tauri::command]
+fn get_autostart() -> bool {
+    tray::autostart()
+}
+
+#[tauri::command]
+fn set_autostart(on: bool) -> Result<(), String> {
+    tray::set_autostart(on)
+}
+
+/// Writes an export the person chose a place for in the save dialog.
+#[tauri::command]
+async fn write_text_file(path: String, contents: String) -> Result<(), String> {
+    std::fs::write(&path, contents).map_err(|e| e.to_string())
+}
+
+/// The window went out of sight (closed to the tray): only totals are sampled, alerts become notifications.
+fn went_hidden(app: &tauri::AppHandle) {
+    use tauri::Emitter;
+    let state = app.state::<App>();
+    state.visible.store(false, Ordering::Relaxed);
+    state.shared.control.want_procs.store(false, Ordering::Relaxed);
+    let _ = app.emit("window-visible", false);
 }
 
 fn now_ms() -> u64 {
@@ -314,11 +347,14 @@ fn wait_for_previous() {
 }
 
 fn bring_to_front(app: &tauri::AppHandle) {
+    use tauri::Emitter;
     if let Some(w) = app.get_webview_window("main") {
         let _ = w.show();
         let _ = w.unminimize();
         let _ = w.set_focus();
     }
+    app.state::<App>().visible.store(true, Ordering::Relaxed);
+    let _ = app.emit("window-visible", true);
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -350,8 +386,25 @@ pub fn run() {
             move |app| {
                 use tauri::Emitter;
                 let handle = app.handle().clone();
-                // Usage history and alerts see every tick, shown or not.
+                let labels = tray::Labels { show: "Show Tasq Studio".into(), mini: "Mini mode".into(), quit: "Quit".into() };
+                let icon = tray::build(app.handle(), &labels, bring_to_front).ok();
+                let mut tick = 0u64;
+                if std::env::args().any(|a| a == tray::HIDDEN_FLAG) {
+                    // Started with Windows: wait in the notification area.
+                    tray::hide_window(app.handle());
+                    visible.store(false, Ordering::Relaxed);
+                    shared.control.want_procs.store(false, Ordering::Relaxed);
+                }
+                // Usage history, alerts and the tray tooltip see every tick, shown or not.
                 shared.observers.lock().push(Box::new(move |o: &sampler::Observation| {
+                    tick += 1;
+                    if tick % 2 == 0 {
+                        if let Some(icon) = &icon {
+                            let m = &o.system.memory;
+                            let mem = if m.total > 0 { (m.total - m.available) as f64 / m.total as f64 * 100.0 } else { 0.0 };
+                            let _ = icon.set_tooltip(Some(format!("Tasq Studio\nCPU {:.0}% · Memory {:.0}%", o.system.cpu, mem)));
+                        }
+                    }
                     history.lock().observe(o);
                     for e in alerts.lock().check(o) {
                         if visible.load(Ordering::Relaxed) {
@@ -365,7 +418,17 @@ pub fn run() {
                 Ok(())
             }
         })
-        .manage(App { shared, icons: Default::default(), history: history.clone(), alerts, visible })
+        .on_window_event(|window, event| {
+            if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+                let app = window.app_handle();
+                if app.state::<App>().close_to_tray.load(Ordering::Relaxed) {
+                    api.prevent_close();
+                    let _ = window.hide();
+                    went_hidden(app);
+                }
+            }
+        })
+        .manage(App { shared, icons: Default::default(), history: history.clone(), alerts, visible, close_to_tray: Default::default() })
         .invoke_handler(tauri::generate_handler![
             subscribe,
             set_interval,
@@ -396,6 +459,10 @@ pub fn run() {
             set_alert_rules,
             alert_log,
             set_window_visible,
+            set_close_to_tray,
+            get_autostart,
+            set_autostart,
+            write_text_file,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")

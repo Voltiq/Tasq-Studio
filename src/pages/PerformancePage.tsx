@@ -8,6 +8,11 @@ import type { DiskInfo, GpuInfo, NetInfo } from "../lib/types";
 import { cx } from "../lib/utils";
 import { Graph } from "../components/Graph";
 import { Segmented, Toggle } from "../components/SettingsDialog";
+import { Button } from "../components/ui/Button";
+import { Download } from "lucide-react";
+import { historyCsv, saveText, stamp } from "../lib/exporter";
+import { toast } from "../lib/toast";
+import { errorText } from "../lib/api";
 
 type DeviceId = string; // "cpu", "memory", "disk:0", "net:<luid>", "gpu:<id>"
 
@@ -140,6 +145,20 @@ export function PerformancePage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: (
       <div className="page-header">
         <h1 className="page-title">{t("Performance")}</h1>
         <div className="page-actions">
+          <Button
+            iconBefore={Download}
+            tooltip={t("Save the last hour of every graph as CSV")}
+            onClick={async () => {
+              try {
+                const path = await saveText(`${t("Performance")} ${stamp()}.csv`, historyCsv(store.history), "csv");
+                if (path) toast({ kind: "success", title: t("Exported the performance history"), description: path });
+              } catch (e) {
+                toast({ kind: "error", title: t("Couldn't export"), description: errorText(e) });
+              }
+            }}
+          >
+            {t("Export")}
+          </Button>
           <span className="settings-hint">{t("Graph shows")}</span>
           <Segmented
             label={t("Graph shows")}

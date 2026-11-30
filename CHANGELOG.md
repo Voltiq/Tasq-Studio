@@ -1,5 +1,23 @@
 # Changelog
 
+## 0.8.0 — 2026-11-30
+
+### Added
+- **Notification area**: Tasq Studio's icon shows CPU and memory in its tooltip; click it to bring the
+  window back, or use its menu for mini mode or to quit. **Close to the notification area** (Settings ›
+  Window) keeps it running, with alerts and app history, when the window is closed.
+- **Start with Windows**: starts hidden in the notification area when you sign in.
+- **Mini mode** (`Ctrl+Shift+M`, or from the title bar or tray): a small always-on-top window with CPU,
+  memory, disk, network and GPU graphs. `Esc` or a double-click goes back.
+- **Always on top** for the full window.
+- **Export** the process list as CSV for Excel or JSON (`Ctrl+E`), and the last hour of every performance
+  graph as CSV.
+- **Keyboard shortcuts** sheet (`F1` or `?`).
+
+### Changed
+- While the window is hidden, only the totals are sampled for the interface: the process list isn't sent
+  at all until it's back.
+
 ## 0.7.0 — 2026-11-30
 
 ### Added

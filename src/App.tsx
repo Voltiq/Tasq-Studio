@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { Moon, Pause, Play, RefreshCw, ShieldCheck, Sun, SunMoon } from "lucide-react";
+import { Keyboard, Minimize2, Moon, Pause, Play, RefreshCw, ShieldCheck, Sun, SunMoon } from "lucide-react";
+import { getCurrentWindow } from "@tauri-apps/api/window";
 import * as api from "./lib/api";
 import * as f from "./lib/format";
 import { t } from "./lib/i18n";
@@ -27,6 +28,9 @@ import { AlertsSection, alertDetail, alertTitle } from "./components/AlertsSecti
 import { listen } from "@tauri-apps/api/event";
 import { invoke } from "@tauri-apps/api/core";
 import type { AlertEvent } from "./lib/types";
+import { enterMini, leaveMini, MiniView } from "./components/MiniView";
+import { ShortcutsDialog } from "./components/ShortcutsDialog";
+import { WindowSection } from "./components/WindowSection";
 
 const PAGE_KEYS: Page[] = ["processes", "performance", "history", "startup", "users", "services"];
 const COMPACT = "tasq-studio.navCompact";
@@ -40,6 +44,9 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const [focusSearch, setFocusSearch] = useState(0);
   const [runRequest, setRunRequest] = useState(0);
+  const [exportRequest, setExportRequest] = useState(0);
+  const [mini, setMini] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
   const [revealRequest, setRevealRequest] = useState<{ pid: number; n: number } | null>(null);
   const goToProcess = useCallback((pid: number) => {
     setPage("processes");
@@ -78,6 +85,32 @@ export default function App() {
   useEffect(() => {
     void api.setIntervalMs(prefs.interval).catch(() => {});
   }, [prefs.interval]);
+
+  useEffect(() => {
+    void invoke("set_close_to_tray", { on: prefs.closeToTray }).catch(() => {});
+  }, [prefs.closeToTray]);
+
+  useEffect(() => {
+    if (!mini) void getCurrentWindow().setAlwaysOnTop(prefs.alwaysOnTop).catch(() => {});
+  }, [prefs.alwaysOnTop, mini]);
+
+  const toggleMini = useCallback(
+    (on: boolean) => {
+      setMini(on);
+      void (on ? enterMini() : leaveMini(prefs.alwaysOnTop));
+    },
+    [prefs.alwaysOnTop],
+  );
+
+  // The tray menu's "Mini mode", and the window hiding to (or coming back from) the tray.
+  useEffect(() => {
+    const a = listen<boolean>("mini-mode", () => toggleMini(true));
+    const b = listen<boolean>("window-visible", ({ payload }) => setVisible(payload));
+    return () => {
+      void a.then((f) => f());
+      void b.then((f) => f());
+    };
+  }, [toggleMini]);
 
   // ----- Theme -----
   useEffect(() => {
@@ -119,7 +152,20 @@ export default function App() {
     const onKey = (e: KeyboardEvent) => {
       if (document.querySelector(".blanket")) return;
       const mod = e.ctrlKey || e.metaKey;
-      if (mod && e.key >= "1" && e.key <= "6") {
+      if (mod && e.shiftKey && e.key.toLowerCase() === "m") {
+        e.preventDefault();
+        toggleMini(!mini);
+        return;
+      }
+      if (mini) return;
+      if (e.key === "F1" || (e.key === "?" && !isEditableTarget(e.target))) {
+        e.preventDefault();
+        setShortcuts(true);
+      } else if (mod && e.key.toLowerCase() === "e") {
+        e.preventDefault();
+        setPage("processes");
+        setExportRequest((n) => n + 1);
+      } else if (mod && e.key >= "1" && e.key <= "6") {
         e.preventDefault();
         setPage(PAGE_KEYS[Number(e.key) - 1]);
       } else if (mod && e.key.toLowerCase() === "f") {
@@ -143,7 +189,7 @@ export default function App() {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [prefs.interval, setPrefs]);
+  }, [prefs.interval, setPrefs, mini, toggleMini]);
 
   useEffect(() => {
     try {
@@ -159,6 +205,15 @@ export default function App() {
 
   const s = store.system;
   const memUsed = s ? (s.memory.total - s.memory.available) / s.memory.total : 0;
+
+  if (mini) {
+    return (
+      <>
+        <MiniView onLeave={() => toggleMini(false)} />
+        <TooltipLayer />
+      </>
+    );
+  }
 
   return (
     <div className="app">
@@ -180,6 +235,8 @@ export default function App() {
                 }
               />
             )}
+            <IconButton icon={Keyboard} label={t("Keyboard shortcuts")} shortcut="F1" spacing="compact" className="titlebar-tool" onClick={() => setShortcuts(true)} />
+            <IconButton icon={Minimize2} label={t("Mini mode")} shortcut="Ctrl+Shift+M" spacing="compact" className="titlebar-tool" onClick={() => toggleMini(true)} />
             <IconButton icon={ThemeIcon} label={themeLabel} spacing="compact" className="titlebar-tool" onClick={() => setThemePref(nextTheme[themePref])} />
           </>
         }
@@ -188,7 +245,7 @@ export default function App() {
         <Nav page={page} onPage={setPage} onSettings={() => setSettings(true)} compact={compact} onCompact={setCompact} />
         <main className="main">
           {page === "processes" ? (
-            <ProcessesPage prefs={prefs} setPrefs={setPrefs} openMenu={setMenu} focusSearch={focusSearch} runRequest={runRequest} revealRequest={revealRequest} />
+            <ProcessesPage prefs={prefs} setPrefs={setPrefs} openMenu={setMenu} focusSearch={focusSearch} runRequest={runRequest} revealRequest={revealRequest} exportRequest={exportRequest} />
           ) : page === "performance" ? (
             <PerformancePage prefs={prefs} setPrefs={setPrefs} />
           ) : page === "startup" ? (
@@ -239,9 +296,15 @@ export default function App() {
           theme={themePref}
           setTheme={setThemePref}
           onClose={() => setSettings(false)}
-          extra={<AlertsSection />}
+          extra={
+            <>
+              <WindowSection prefs={prefs} setPrefs={setPrefs} />
+              <AlertsSection />
+            </>
+          }
         />
       )}
+      {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
       {menu && <Menu request={menu} onClose={() => setMenu(null)} />}
       <TooltipLayer />
       <Toasts />

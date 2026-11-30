@@ -96,13 +96,13 @@ under 0.3 % of one core at the default 1 s refresh.
       in-app toast and Windows notification, with the process to jump to; alerts log
 
 ## v0.8 — Everyday use
-- [ ] Settings: theme, accent, refresh speed, units, default tab, confirmations, close to tray, start
+- [x] Settings: theme, accent, refresh speed, units, default tab, confirmations, close to tray, start
       minimised, start with Windows
-- [ ] Tray icon with live CPU / memory tooltip; close to tray; left click restores
-- [ ] Always on top; mini mode (a small always-on-top window with CPU, memory, disk, network and GPU)
-- [ ] Keyboard shortcuts everywhere and a shortcut sheet (`?`)
-- [ ] Export the process list (CSV, JSON) and performance history (CSV)
-- [ ] Hidden or minimised: the interface stops getting process lists; only totals (and alerts) are sampled
+- [x] Tray icon with live CPU / memory tooltip; close to tray; left click restores
+- [x] Always on top; mini mode (a small always-on-top window with CPU, memory, disk, network and GPU)
+- [x] Keyboard shortcuts everywhere and a shortcut sheet (`?`)
+- [x] Export the process list (CSV, JSON) and performance history (CSV)
+- [x] Hidden or minimised: the interface stops getting process lists; only totals (and alerts) are sampled
 
 ## v0.9 — Languages
 - [ ] English, German, Spanish and French, following Windows or chosen in Settings; numbers and dates follow

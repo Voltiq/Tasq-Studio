@@ -1362,3 +1362,85 @@ body {
   padding: 3px 0;
   border-bottom: 1px solid var(--line);
 }
+
+/* ----- Mini mode ----- */
+
+.mini {
+  display: flex;
+  flex-direction: column;
+  height: 100vh;
+  background:
+    radial-gradient(400px 260px at 80% -20%, color-mix(in oklab, var(--accent) 14%, transparent), transparent 62%),
+    var(--bg);
+}
+
+.mini-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 1.75rem;
+  padding-left: var(--space-100);
+  color: var(--text-subtle);
+  font-size: 0.75rem;
+  font-weight: var(--font-weight-medium);
+  user-select: none;
+}
+
+.mini-bar span {
+  flex: 1;
+}
+
+.mini-bar .titlebar-button {
+  width: 2.25rem;
+  height: 1.75rem;
+}
+
+.mini-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  flex: 1;
+  padding: 0 8px 8px;
+  min-height: 0;
+}
+
+.mini-tile {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-1);
+  box-shadow: var(--inset-hi);
+}
+
+.mini-tile:last-child:nth-child(odd) {
+  grid-column: 1 / -1;
+}
+
+.mini-head {
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: var(--text-subtle);
+}
+
+.mini-head b {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.mini-tile .graph {
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+}
+
+.shortcut-group + .shortcut-group {
+  margin-top: var(--space-200);
+}
+
+.shortcut-group .fact {
+  grid-template-columns: 12rem minmax(0, 1fr);
+}
