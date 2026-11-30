@@ -315,9 +315,7 @@ mod tests {
         let start = std::time::Instant::now();
         let t = gpu.sample();
         println!("GPU sample: {:?}, {} adapters, {} processes", start.elapsed(), t.adapters.len(), t.per_process.len());
-        if !a.is_empty() {
-            assert!(!t.adapters.is_empty(), "a GPU with engine counters");
-            assert!(t.adapters.iter().all(|x| a.iter().any(|g| g.id == x.id)), "PDH and DXGI agree on adapter ids");
-        }
+        // Virtual machines (CI) can have a display adapter without engine counters: nothing to compare then.
+        assert!(t.adapters.iter().all(|x| a.iter().any(|g| g.id == x.id)), "PDH and DXGI agree on adapter ids");
     }
 }
