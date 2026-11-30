@@ -19,6 +19,7 @@ import { Select } from "./components/ui/Select";
 import { EmptyState } from "./components/ui/Feedback";
 import { SettingsDialog } from "./components/SettingsDialog";
 import { ProcessesPage } from "./pages/ProcessesPage";
+import { PerformancePage } from "./pages/PerformancePage";
 
 const PAGE_KEYS: Page[] = ["processes", "performance", "history", "startup", "users", "services"];
 const COMPACT = "tasq-studio.navCompact";
@@ -160,6 +161,8 @@ export default function App() {
         <main className="main">
           {page === "processes" ? (
             <ProcessesPage prefs={prefs} setPrefs={setPrefs} openMenu={setMenu} focusSearch={focusSearch} runRequest={runRequest} />
+          ) : page === "performance" ? (
+            <PerformancePage prefs={prefs} setPrefs={setPrefs} />
           ) : (
             <div className="page">
               <EmptyState icon={PAGE_INFO[page].icon} title={PAGE_INFO[page].label()}>{t("Coming in a later version.")}</EmptyState>

@@ -422,6 +422,7 @@ export function installMockBackend() {
       if (!command.trim()) throw "Type the name of a program, folder, document or website.";
     },
     program_icons: ({ paths }) => paths.map(() => null),
+    hardware: () => ({ disks: m.disks, nets: m.nets, gpus: m.gpus }),
     relaunch_as_admin: () => {
       throw "Not available in the browser preview";
     },

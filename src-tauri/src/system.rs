@@ -50,6 +50,11 @@ pub struct Memory {
     pub handles: u32,
     pub processes: u32,
     pub threads: u32,
+    /// Memory lists from performance counters (0 when unknown).
+    pub modified: u64,
+    pub standby: u64,
+    pub free: u64,
+    pub compressed: u64,
 }
 
 #[cfg(windows)]
@@ -75,6 +80,7 @@ pub fn memory() -> Memory {
         handles: pi.HandleCount,
         processes: pi.ProcessCount,
         threads: pi.ThreadCount,
+        ..Default::default()
     }
 }
 
@@ -100,6 +106,11 @@ pub struct Machine {
     pub memory_form: String,
     pub hardware_reserved: u64,
     pub elevated: bool,
+    pub disks: Vec<crate::perf::DiskInfo>,
+    pub nets: Vec<crate::net::NetInfo>,
+    pub gpus: Vec<crate::gpu::GpuInfo>,
+    /// Network use per process is available (it needs administrator rights).
+    pub net_per_process: bool,
 }
 
 #[cfg(windows)]
@@ -222,6 +233,9 @@ pub fn machine() -> Machine {
     m.memory_slots = smb.slots;
     m.memory_slots_used = smb.used;
     m.memory_form = smb.form;
+    m.disks = crate::perf::disks();
+    m.nets = crate::net::adapters();
+    m.gpus = crate::gpu::adapters();
     m
 }
 

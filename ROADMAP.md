@@ -57,16 +57,16 @@ under 0.3 % of one core at the default 1 s refresh.
 - [x] Run new task (`Ctrl+N`), optionally as administrator; "Restart as administrator" for full access
 
 ## v0.3 — Performance graphs
-- [ ] CPU: overall graph, one small graph per logical processor (toggle), speed, base speed, sockets / cores
+- [x] CPU: overall graph, one small graph per logical processor (toggle), speed, base speed, sockets / cores
       / logical processors, processes, threads, handles, up time, CPU name
-- [ ] Memory: in use, available, committed / limit, cached, paged / non-paged pool, composition bar
+- [x] Memory: in use, available, committed / limit, cached, paged / non-paged pool, composition bar
       (in use · modified · standby · free), memory speed and slots from SMBIOS
-- [ ] Disks: active time, read and write rates, response time per physical disk (PDH), model, SSD / HDD,
+- [x] Disks: active time, read and write rates, response time per physical disk (PDH), model, SSD / HDD,
       capacity
-- [ ] Network: send / receive per adapter (`GetIfTable2`), link speed, adapter name and type, IPv4 / IPv6
+- [x] Network: send / receive per adapter (`GetIfTable2`), link speed, adapter name and type, IPv4 / IPv6
       addresses
-- [ ] Canvas line graphs (HiDPI, theme-aware, no chart library), 60 s window; sidebar mini sparklines
-- [ ] Measured: idle CPU and memory of the app with the Performance tab open
+- [x] Canvas line graphs (HiDPI, theme-aware, no chart library), 60 s window; sidebar mini sparklines
+- [ ] Measured: idle CPU and memory of the app with the Performance tab open (done with the release build, see v1.0)
 
 ## v0.4 — GPU
 - [ ] GPU engines per adapter from PDH `GPU Engine(*)\Utilization Percentage` (3D, Copy, Video Decode,

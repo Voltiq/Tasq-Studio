@@ -6,6 +6,7 @@ mod gpu;
 mod icons;
 mod net;
 mod nt;
+mod pdh;
 mod perf;
 mod procs;
 mod sampler;
@@ -58,6 +59,20 @@ fn set_view(app: State<App>, processes: bool) {
         c.force_full.store(true, Ordering::Relaxed);
         c.sample_now();
     }
+}
+
+#[derive(Serialize)]
+#[serde(rename_all = "camelCase")]
+struct Hardware {
+    disks: Vec<perf::DiskInfo>,
+    nets: Vec<net::NetInfo>,
+    gpus: Vec<gpu::GpuInfo>,
+}
+
+/// Disks, network adapters and GPUs as they are now (adapters come and go). Off the main thread.
+#[tauri::command]
+async fn hardware() -> Hardware {
+    Hardware { disks: perf::disks(), nets: net::adapters(), gpus: gpu::adapters() }
 }
 
 #[tauri::command]
@@ -217,6 +232,7 @@ pub fn run() {
             run_task,
             relaunch_as_admin,
             program_icons,
+            hardware,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

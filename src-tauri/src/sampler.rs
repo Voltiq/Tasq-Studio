@@ -293,7 +293,12 @@ impl Sampler {
             system.memory = system::memory();
         }
         system.uptime = system::uptime_secs();
-        system.disks = self.perf.sample();
+        let (disks, lists) = self.perf.sample();
+        system.disks = disks;
+        system.memory.modified = lists.modified;
+        system.memory.standby = lists.standby;
+        system.memory.free = lists.free;
+        system.memory.compressed = lists.compressed;
         system.nets = self.net.sample(dt);
         let gpu = self.gpu.sample();
         system.gpus = gpu.adapters;

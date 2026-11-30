@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.3.0 — 2026-11-30
+
+### Added
+- **Performance page** with live graphs for every device, a sparkline for each in the list, and a 1 min,
+  5 min or 1 h window (history is kept from the start, whatever page is open):
+  - **CPU**: utilisation with kernel time, or one graph per logical processor; speed, processes, threads,
+    handles, up time; base speed, sockets, cores, logical processors, caches, virtualisation.
+  - **Memory**: usage graph and composition (in use, modified, standby, free); committed, cached, paged and
+    non-paged pool; speed, slots and form factor from SMBIOS, hardware reserved.
+  - **Disks**: active time and read/write rates per physical disk, response time, model, SSD/HDD/NVMe,
+    capacity, system disk and page file.
+  - **Network**: send and receive per connected adapter, link speed, IPv4/IPv6 and MAC addresses.
+- Performance counters are read by their English names, so they work in every Windows language.
+
 ## 0.2.0 — 2026-11-30
 
 ### Added
