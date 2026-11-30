@@ -17,11 +17,15 @@ pub struct Labels {
     pub quit: String,
 }
 
-pub fn build(app: &AppHandle, labels: &Labels, on_show: impl Fn(&AppHandle) + Send + Sync + Clone + 'static) -> tauri::Result<TrayIcon> {
+pub fn menu(app: &AppHandle, labels: &Labels) -> tauri::Result<Menu<tauri::Wry>> {
     let show = MenuItem::with_id(app, "show", &labels.show, true, None::<&str>)?;
     let mini = MenuItem::with_id(app, "mini", &labels.mini, true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", &labels.quit, true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&show, &mini, &PredefinedMenuItem::separator(app)?, &quit])?;
+    Menu::with_items(app, &[&show, &mini, &PredefinedMenuItem::separator(app)?, &quit])
+}
+
+pub fn build(app: &AppHandle, labels: &Labels, on_show: impl Fn(&AppHandle) + Send + Sync + Clone + 'static) -> tauri::Result<TrayIcon> {
+    let menu = menu(app, labels)?;
     let on_click = on_show.clone();
     TrayIconBuilder::with_id("main")
         .icon(app.default_window_icon().cloned().expect("the app has an icon"))

@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 — 2026-11-30
+
+### Added
+- **German, Spanish and French**: Tasq Studio follows Windows' language, or pick one in Settings ›
+  Appearance › Language ("Restart now" applies it straight away). The words are the ones Windows' own Task
+  Manager uses in each language (Task beenden, Finalizar tarea, Fin de tâche…); numbers, dates and units
+  follow the language, French writes sizes in octets. The tray menu and tooltip, alert notifications and
+  messages from Windows are translated too.
+- `npm test` fails when an interface string has no translation, or a translation loses a placeholder.
+
 ## 0.8.0 — 2026-11-30
 
 ### Added

@@ -18,7 +18,7 @@ import { join } from "node:path";
 const mode = process.argv[2] ?? "";
 const files = [
   "src/App.tsx",
-  ...["src/components", "src/components/ui", "src/lib"].flatMap((d) =>
+  ...["src/components", "src/components/ui", "src/lib", "src/pages"].flatMap((d) =>
     readdirSync(d)
       // The mock backend stands in for Rust in the browser preview; its text is never shown in the app.
       .filter((f) => /\.tsx?$/.test(f) && !/\.test\.tsx?$/.test(f) && !/^(i18n|de|mock)\.ts$/.test(f))

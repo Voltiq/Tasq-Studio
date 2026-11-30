@@ -3,6 +3,7 @@
 import { Channel, invoke } from "@tauri-apps/api/core";
 import { store } from "./store";
 import { setNetAvailable } from "./columns";
+import { currentLanguage, te } from "./i18n";
 import type { Connection, Machine, Tick } from "./types";
 
 let channel: Channel<Tick> | null = null;
@@ -13,6 +14,7 @@ export async function connect(): Promise<void> {
   channel.onmessage = (tick) => store.apply(tick);
   const machine = await invoke<Machine>("subscribe", { onTick: channel });
   setNetAvailable(machine.netPerProcess);
+  void invoke("set_language", { language: currentLanguage() }).catch(() => {});
   store.setMachine(machine);
 }
 
@@ -38,7 +40,7 @@ export const relaunchAsAdmin = () => invoke<void>("relaunch_as_admin");
 
 /** Text of an error thrown by a command (a string from Rust, or an Error). */
 export function errorText(e: unknown): string {
-  if (typeof e === "string") return e;
-  if (e instanceof Error) return e.message;
+  if (typeof e === "string") return te(e);
+  if (e instanceof Error) return te(e.message);
   return String(e);
 }

@@ -1,5 +1,9 @@
 import type { ReactNode } from "react";
-import { Check } from "lucide-react";
+import { useState } from "react";
+import { Check, RotateCw } from "lucide-react";
+import { relaunch } from "@tauri-apps/plugin-process";
+import { languageChoice, saveLanguageChoice, type LanguageChoice } from "../lib/i18n";
+import { Button } from "./ui/Button";
 import { t } from "../lib/i18n";
 import { ACCENTS, INTERVALS, intervalLabel, PAGES, type Prefs } from "../lib/settings";
 import type { ThemePreference } from "../lib/types";
@@ -78,6 +82,37 @@ export function Section({ id, title, children }: { id: string; title: string; ch
   );
 }
 
+function LanguageRow() {
+  const [start] = useState(languageChoice);
+  const [choice, setChoice] = useState<LanguageChoice>(start);
+  return (
+    <Row label={t("Language")} hint={choice !== start ? t("Applies the next time Tasq Studio starts.") : undefined}>
+      <div className="settings-inline">
+        {choice !== start && (
+          <Button spacing="compact" iconBefore={RotateCw} onClick={() => void relaunch().catch(() => {})}>
+            {t("Restart now")}
+          </Button>
+        )}
+        <Select
+          label={t("Language")}
+          value={choice}
+          options={[
+            { value: "system", label: t("Same as Windows") },
+            { value: "en", label: "English" },
+            { value: "de", label: "Deutsch" },
+            { value: "es", label: "Español" },
+            { value: "fr", label: "Français" },
+          ]}
+          onChange={(c) => {
+            setChoice(c);
+            saveLanguageChoice(c);
+          }}
+        />
+      </div>
+    </Row>
+  );
+}
+
 export function SettingsDialog({ prefs, setPrefs, theme, setTheme, onClose, extra }: SettingsProps) {
   return (
     <Modal title={t("Settings")} size="medium" className="settings" onClose={onClose}>
@@ -94,6 +129,7 @@ export function SettingsDialog({ prefs, setPrefs, theme, setTheme, onClose, extr
             onChange={setTheme}
           />
         </Row>
+        <LanguageRow />
         <Row label={t("Accent colour")}>
           <div className="accent-swatches" role="radiogroup" aria-label={t("Accent colour")}>
             {ACCENTS.map((a) => (

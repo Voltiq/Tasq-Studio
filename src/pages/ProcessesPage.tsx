@@ -166,11 +166,11 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
     }
   }
 
-  async function act(what: string, fn: () => Promise<unknown>, p: Proc) {
+  async function act(fn: () => Promise<unknown>, p: Proc) {
     try {
       await fn();
     } catch (e) {
-      toast({ kind: "error", title: t("Couldn't {0} {1}", what, displayName(p)), description: api.errorText(e) });
+      toast({ kind: "error", title: t("Couldn't change {0}", displayName(p)), description: api.errorText(e) });
     }
   }
 
@@ -193,7 +193,7 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
           ...levels.map(([name, label, base]) => ({
             label,
             checked: current === base,
-            onSelect: () => void act(t("change the priority of"), () => api.setPriority(p.pid, p.started, name), p),
+            onSelect: () => void act(() => api.setPriority(p.pid, p.started, name), p),
           })),
         ],
       });
@@ -216,13 +216,13 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
         {
           label: suspended ? t("Resume") : t("Suspend"),
           icon: suspended ? Play : Pause,
-          onSelect: () => void act(suspended ? t("resume") : t("suspend"), () => api.suspendProcess(p.pid, p.started, suspended), p),
+          onSelect: () => void act(() => api.suspendProcess(p.pid, p.started, suspended), p),
         },
         {
           label: t("Efficiency mode"),
           icon: Leaf,
           checked: eco,
-          onSelect: () => void act(t("change efficiency mode of"), () => api.setEfficiency(p.pid, p.started, !eco), p),
+          onSelect: () => void act(() => api.setEfficiency(p.pid, p.started, !eco), p),
         },
         { label: t("Set priority…"), icon: Gauge, onSelect: () => window.setTimeout(() => priorityMenu(p, x, y), 0) },
         { label: t("Set affinity…"), icon: Cpu, onSelect: () => setAffinity(p) },

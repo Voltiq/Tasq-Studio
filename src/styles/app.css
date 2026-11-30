@@ -1444,3 +1444,9 @@ body {
 .shortcut-group .fact {
   grid-template-columns: 12rem minmax(0, 1fr);
 }
+
+.settings-inline {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+}

@@ -105,8 +105,8 @@ under 0.3 % of one core at the default 1 s refresh.
 - [x] Hidden or minimised: the interface stops getting process lists; only totals (and alerts) are sampled
 
 ## v0.9 — Languages
-- [ ] English, German, Spanish and French, following Windows or chosen in Settings; numbers and dates follow
-- [ ] `npm test` fails when a string has no translation
+- [x] English, German, Spanish and French, following Windows or chosen in Settings; numbers and dates follow
+- [x] `npm test` fails when a string has no translation
 
 ## v1.0 — Release
 - [ ] Public repository under Voltiq, MIT license

@@ -97,7 +97,7 @@ export function PerformancePage({ prefs, setPrefs }: { prefs: Prefs; setPrefs: (
       out.push({
         id: `disk:${d.id}`,
         title: info?.letters ? t("Disk {0} ({1})", d.id, info.letters) : t("Disk {0}", d.id),
-        subtitle: `${info?.kind ? info.kind + "  " : ""}${f.percent(d.active)}`,
+        subtitle: `${info?.kind ? t(info.kind) + "  " : ""}${f.percent(d.active)}`,
         value: f.percent(d.active),
         series: hist.active,
         max: 100,
@@ -360,7 +360,7 @@ function Detail({ id, device, points, prefs, setPrefs }: { id: DeviceId; device:
           <dl className="facts perf-facts">
             <Fact label={t("Speed")} value={m.memorySpeed ? `${f.num(m.memorySpeed)} MT/s` : "–"} />
             <Fact label={t("Slots used")} value={m.memorySlots ? t("{0} of {1}", m.memorySlotsUsed, m.memorySlots) : "–"} />
-            <Fact label={t("Form factor")} value={m.memoryForm || "–"} />
+            <Fact label={t("Form factor")} value={m.memoryForm ? t(m.memoryForm) : "–"} />
             <Fact label={t("Hardware reserved")} value={m.hardwareReserved ? f.bytes(m.hardwareReserved) : "–"} />
           </dl>
         </div>
@@ -414,7 +414,7 @@ function Detail({ id, device, points, prefs, setPrefs }: { id: DeviceId; device:
           </div>
           <dl className="facts perf-facts">
             <Fact label={t("Capacity")} value={info?.size ? f.bytes(info.size) : "–"} />
-            <Fact label={t("Type")} value={info?.kind || "–"} />
+            <Fact label={t("Type")} value={info?.kind ? t(info.kind) : "–"} />
             <Fact label={t("Drives")} value={info?.letters || "–"} />
             <Fact label={t("System disk")} value={info?.system ? t("Yes") : t("No")} />
             <Fact label={t("Page file")} value={info?.pageFile ? t("Yes") : t("No")} />
@@ -461,7 +461,7 @@ function Detail({ id, device, points, prefs, setPrefs }: { id: DeviceId; device:
           </div>
           <dl className="facts perf-facts">
             <Fact label={t("Adapter name")} value={info?.name || "–"} />
-            <Fact label={t("Connection type")} value={info?.kind || "–"} />
+            <Fact label={t("Connection type")} value={info?.kind ? t(info.kind) : "–"} />
             <Fact label={t("Link speed")} value={info?.linkSpeed ? f.bits(info.linkSpeed / 8) : "–"} />
             <Fact label={t("IPv4 address")} value={info?.ipv4.join(", ") || "–"} />
             <Fact label={t("IPv6 address")} value={info?.ipv6.join(", ") || "–"} />

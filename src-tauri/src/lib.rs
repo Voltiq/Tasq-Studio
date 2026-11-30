@@ -6,6 +6,7 @@ mod conns;
 mod etw;
 mod gpu;
 mod history;
+mod i18n;
 mod icons;
 mod net;
 mod nt;
@@ -36,6 +37,22 @@ struct App {
     visible: Arc<std::sync::atomic::AtomicBool>,
     /// Closing the window hides it in the notification area instead.
     close_to_tray: std::sync::atomic::AtomicBool,
+    tray: parking_lot::Mutex<Option<tauri::tray::TrayIcon>>,
+}
+
+/// The interface's language, for the tray menu and notifications.
+#[tauri::command]
+fn set_language(app: tauri::AppHandle, state: State<App>, language: String) {
+    i18n::set(&language);
+    if let Some(icon) = state.tray.lock().as_ref() {
+        if let Ok(menu) = tray::menu(&app, &tray_labels()) {
+            let _ = icon.set_menu(Some(menu));
+        }
+    }
+}
+
+fn tray_labels() -> tray::Labels {
+    tray::Labels { show: i18n::tr("Show Tasq Studio", &[]), mini: i18n::tr("Mini mode", &[]), quit: i18n::tr("Quit", &[]) }
 }
 
 #[tauri::command]
@@ -126,11 +143,13 @@ fn notify(title: &str, body: &str) {
 }
 
 fn alert_text(e: &alerts::Event) -> (String, String) {
+    let pid = e.pid.to_string();
+    let tr = i18n::tr;
     match e.kind.as_str() {
-        "processCpu" => (format!("{} is using a lot of CPU", e.name), format!("{:.0}% of all processors (PID {})", e.value, e.pid)),
-        "processMemory" => (format!("{} is using a lot of memory", e.name), format!("{:.1} GB (PID {})", e.value, e.pid)),
-        "systemCpu" => ("The processor is very busy".into(), format!("{:.0}% in use", e.value)),
-        _ => ("Memory is running low".into(), format!("{:.0}% in use", e.value)),
+        "processCpu" => (tr("{0} is using a lot of CPU", &[&e.name]), tr("{0}% of all processors (PID {1})", &[&format!("{:.0}", e.value), &pid])),
+        "processMemory" => (tr("{0} is using a lot of memory", &[&e.name]), tr("{0} GB (PID {1})", &[&format!("{:.1}", e.value), &pid])),
+        "systemCpu" => (tr("The processor is very busy", &[]), tr("{0}% in use", &[&format!("{:.0}", e.value)])),
+        _ => (tr("Memory is running low", &[]), tr("{0}% in use", &[&format!("{:.0}", e.value)])),
     }
 }
 
@@ -386,8 +405,8 @@ pub fn run() {
             move |app| {
                 use tauri::Emitter;
                 let handle = app.handle().clone();
-                let labels = tray::Labels { show: "Show Tasq Studio".into(), mini: "Mini mode".into(), quit: "Quit".into() };
-                let icon = tray::build(app.handle(), &labels, bring_to_front).ok();
+                let icon = tray::build(app.handle(), &tray_labels(), bring_to_front).ok();
+                *app.state::<App>().tray.lock() = icon.clone();
                 let mut tick = 0u64;
                 if std::env::args().any(|a| a == tray::HIDDEN_FLAG) {
                     // Started with Windows: wait in the notification area.
@@ -402,7 +421,8 @@ pub fn run() {
                         if let Some(icon) = &icon {
                             let m = &o.system.memory;
                             let mem = if m.total > 0 { (m.total - m.available) as f64 / m.total as f64 * 100.0 } else { 0.0 };
-                            let _ = icon.set_tooltip(Some(format!("Tasq Studio\nCPU {:.0}% · Memory {:.0}%", o.system.cpu, mem)));
+                            let line = i18n::tr("CPU {0}% · Memory {1}%", &[&format!("{:.0}", o.system.cpu), &format!("{mem:.0}")]);
+                            let _ = icon.set_tooltip(Some(format!("Tasq Studio\n{line}")));
                         }
                     }
                     history.lock().observe(o);
@@ -428,7 +448,7 @@ pub fn run() {
                 }
             }
         })
-        .manage(App { shared, icons: Default::default(), history: history.clone(), alerts, visible, close_to_tray: Default::default() })
+        .manage(App { shared, icons: Default::default(), history: history.clone(), alerts, visible, close_to_tray: Default::default(), tray: Default::default() })
         .invoke_handler(tauri::generate_handler![
             subscribe,
             set_interval,
@@ -463,6 +483,7 @@ pub fn run() {
             get_autostart,
             set_autostart,
             write_text_file,
+            set_language,
         ])
         .build(tauri::generate_context!())
         .expect("error while building tauri application")
