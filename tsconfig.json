@@ -13,6 +13,8 @@
     "isolatedModules": true,
     "noEmit": true,
     "jsx": "react-jsx",
+    /* TypeScript 6+ no longer loads every @types package by default; the i18n test uses node:child_process. */
+    "types": ["node"],
 
     /* Linting */
     "strict": true,

@@ -11,7 +11,8 @@
 // or is a capitalised word) and sits where text is shown: JSX text, a text
 // attribute, or an expression that is not a comparison, a key, a class name
 // or an argument of a non-display function.
-import ts from "typescript";
+// TypeScript 7 (the native tsc) no longer ships the JavaScript compiler API, so this script uses 6.0 under an alias.
+import ts from "typescript-api";
 import { readFileSync, writeFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 
