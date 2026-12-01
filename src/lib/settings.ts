@@ -32,6 +32,8 @@ export interface Prefs {
   graphSeconds: number;
   /** Heat shading of busy cells. */
   heat: boolean;
+  /** Ask in a dialog when a new version is out (otherwise a quiet notice). */
+  updatePrompt: boolean;
 }
 
 /** The Graphiq accent choices. */
@@ -60,6 +62,7 @@ export const DEFAULT_PREFS: Prefs = {
   perCore: false,
   graphSeconds: 60,
   heat: true,
+  updatePrompt: true,
 };
 
 const KEY = "tasq-studio.prefs";
@@ -85,6 +88,7 @@ export function loadPrefs(): Prefs {
       perCore: s.perCore === true,
       graphSeconds: GRAPH_SECONDS.includes(s.graphSeconds) ? s.graphSeconds : d.graphSeconds,
       heat: s.heat !== false,
+      updatePrompt: s.updatePrompt !== false,
     };
   } catch {
     return DEFAULT_PREFS;

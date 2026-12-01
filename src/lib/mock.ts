@@ -246,6 +246,23 @@ const STARTUP_CANDIDATES = [
   { name: "Visual Studio Code", path: "C:\\Users\\Alex\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe", args: "" },
 ];
 
+/** A pretend update for the browser preview (open it with ?update). */
+export function mockUpdate() {
+  return {
+    version: "1.2.0",
+    currentVersion: "1.1.0",
+    body: "Tasq Studio tells you when a new version is out.\n\n### Added\n- **Update popup**: what's new, and one click to install.\n- Subtle animations on hover, click and drop.\n\n### Changed\n- Pages fade in when you switch.\n\n**Install:** download the installer below.",
+    async downloadAndInstall(onEvent: (e: any) => void) {
+      onEvent({ event: "Started", data: { contentLength: 3_600_000 } });
+      for (let i = 0; i < 20; i++) {
+        await new Promise((r) => setTimeout(r, 120));
+        onEvent({ event: "Progress", data: { chunkLength: 180_000 } });
+      }
+      throw "Not available in the browser preview";
+    },
+  } as any;
+}
+
 export function installMockBackend() {
   let startupList: any[] = [
     { id: "hkcu-run|OneDrive", name: "Microsoft OneDrive", command: '"C:\\Users\\Alex\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /background', path: "C:\\Users\\Alex\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe", publisher: "Microsoft Corporation", location: "HKCU\\…\\Run", scope: "user", enabled: true, canChange: true, disabledAt: null },

@@ -103,7 +103,7 @@ export function ServicesPage({ openMenu, onGoToProcess, visible }: { openMenu: (
       label: t("Status"),
       width: 110,
       value: (s) => STATUS_LABEL[s.status](),
-      render: (s) => <span className={s.status === "running" ? "lozenge lozenge-success" : "lozenge"}>{STATUS_LABEL[s.status]()}</span>,
+      render: (s) => <span key={s.status} className={s.status === "running" ? "lozenge lozenge-success" : "lozenge"}>{STATUS_LABEL[s.status]()}</span>,
     },
     { id: "start", label: t("Start type"), width: 150, value: (s) => START_LABEL[s.startType](), render: (s) => <span className="cell-text">{START_LABEL[s.startType]()}</span> },
     { id: "group", label: t("Group"), width: 140, value: (s) => s.group, render: (s) => <span className="cell-text">{s.group}</span> },

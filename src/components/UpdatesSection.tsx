@@ -4,15 +4,16 @@ import { openUrl } from "@tauri-apps/plugin-opener";
 import { Download, ExternalLink, RefreshCw } from "lucide-react";
 import { errorText } from "../lib/api";
 import { t } from "../lib/i18n";
+import type { Prefs } from "../lib/settings";
 import { useStore } from "../lib/store";
 import { findUpdate, installUpdate, type Update } from "../lib/updates";
-import { Row, Section } from "./SettingsDialog";
+import { Row, Section, Toggle } from "./SettingsDialog";
 import { Button } from "./ui/Button";
 
 const REPO = "https://github.com/Voltiq/Tasq-Studio";
 
 /** Settings › Updates and About. */
-export function UpdatesSection() {
+export function UpdatesSection({ prefs, setPrefs }: { prefs: Prefs; setPrefs: (p: Partial<Prefs>) => void }) {
   const store = useStore();
   const [version, setVersion] = useState("");
   const [update, setUpdate] = useState<Update | null>(null);
@@ -81,6 +82,9 @@ export function UpdatesSection() {
           )}
         </Row>
         {state === "installing" && note && <p className="settings-hint">{note}</p>}
+        <Row label={t("Ask when a new version is out")} hint={t("Shows what's new and installs with one click. Off: a quiet notice instead.")}>
+          <Toggle checked={prefs.updatePrompt} onChange={(v) => setPrefs({ updatePrompt: v })} label={t("Ask when a new version is out")} />
+        </Row>
       </Section>
       <Section id="about" title={t("About")}>
         <Row label={t("Tasq Studio {0}", version)} hint={t("Open source under the MIT license. Nothing leaves your PC except the update check.")}>

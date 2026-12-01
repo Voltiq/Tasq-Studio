@@ -134,6 +134,11 @@ process and the renderer. Hidden in the notification area, the interface gets no
 - [x] Remove an entry (Run value, or the Startup folder file to the Recycle Bin)
 - [x] More space between icons and names
 
+## v1.2 — Update popup and motion
+- [x] A dialog when a new version is out: release notes, progress, Later, Skip this version, a setting
+      for a quiet notice instead; checked at start and every 6 hours
+- [x] Subtle animations on hover, click, page switches and drop; none with "reduce motion"
+
 ## Later
 - [ ] Handles and modules (DLLs) per process
 - [ ] Per-thread view with stacks

@@ -114,9 +114,9 @@ export function StartupPage({ openMenu, elevated }: { openMenu: (m: MenuRequest)
       value: (i) => (i.enabled ? 0 : 1),
       render: (i) =>
         i.enabled ? (
-          <span className="lozenge lozenge-success">{t("Enabled")}</span>
+          <span key="on" className="lozenge lozenge-success">{t("Enabled")}</span>
         ) : (
-          <span className="lozenge" data-tooltip={i.disabledAt ? t("Disabled {0}", f.dateTime(i.disabledAt)) : undefined}>
+          <span key="off" className="lozenge" data-tooltip={i.disabledAt ? t("Disabled {0}", f.dateTime(i.disabledAt)) : undefined}>
             {t("Disabled")}
           </span>
         ),

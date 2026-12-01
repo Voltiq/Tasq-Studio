@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Keyboard, Minimize2, Moon, Pause, Play, RefreshCw, ShieldCheck, Sun, SunMoon } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import * as api from "./lib/api";
@@ -32,7 +32,8 @@ import { enterMini, leaveMini, MiniView } from "./components/MiniView";
 import { ShortcutsDialog } from "./components/ShortcutsDialog";
 import { WindowSection } from "./components/WindowSection";
 import { UpdatesSection } from "./components/UpdatesSection";
-import { findUpdateQuietly, installUpdate } from "./lib/updates";
+import { findUpdateQuietly, installUpdate, type Update } from "./lib/updates";
+import { UpdateDialog } from "./components/UpdateDialog";
 
 const PAGE_KEYS: Page[] = ["processes", "performance", "history", "startup", "users", "services"];
 const COMPACT = "tasq-studio.navCompact";
@@ -80,12 +81,28 @@ export default function App() {
     applyAccent(prefs.accent);
   }, [prefs.accent]);
 
-  // Once a day at most, quietly: offer a new version if there is one.
+  // Updates: checked a few seconds after start and every 6 hours while running
+  // (Tasq Studio often stays open in the notification area for days). A new
+  // version is offered in a dialog, or in a quiet notice if the user chose that.
+  const [offered, setOffered] = useState<Update | null>(null);
+  const promptRef = useRef(prefs.updatePrompt);
+  promptRef.current = prefs.updatePrompt;
   useEffect(() => {
+    const preview = import.meta.env.DEV && new URLSearchParams(location.search).has("update");
+    if (preview) {
+      void import("./lib/mock").then((m) => setOffered(m.mockUpdate()));
+      return;
+    }
     if (!("__TAURI_INTERNALS__" in window) || import.meta.env.DEV) return;
-    const timer = window.setTimeout(() => {
+    const asked = new Set<string>();
+    const look = () =>
       findUpdateQuietly().then((u) => {
-        if (!u) return;
+        if (!u || asked.has(u.version)) return;
+        asked.add(u.version);
+        if (promptRef.current) {
+          setOffered(u);
+          return;
+        }
         toast({
           kind: "info",
           title: t("Tasq Studio {0} is available", u.version),
@@ -96,8 +113,12 @@ export default function App() {
           },
         });
       });
-    }, 8000);
-    return () => window.clearTimeout(timer);
+    const first = window.setTimeout(look, 5000);
+    const every = window.setInterval(look, 6 * 3600_000);
+    return () => {
+      window.clearTimeout(first);
+      window.clearInterval(every);
+    };
   }, []);
 
   useEffect(() => {
@@ -322,12 +343,13 @@ export default function App() {
             <>
               <WindowSection prefs={prefs} setPrefs={setPrefs} />
               <AlertsSection />
-              <UpdatesSection />
+              <UpdatesSection prefs={prefs} setPrefs={setPrefs} />
             </>
           }
         />
       )}
       {shortcuts && <ShortcutsDialog onClose={() => setShortcuts(false)} />}
+      {offered && <UpdateDialog update={offered} onQuiet={() => setPrefs({ updatePrompt: false })} onClose={() => setOffered(null)} />}
       {menu && <Menu request={menu} onClose={() => setMenu(null)} />}
       <TooltipLayer />
       <Toasts />

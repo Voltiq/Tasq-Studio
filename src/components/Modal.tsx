@@ -18,6 +18,7 @@ export function Modal({
   children,
   className,
   initialFocus,
+  dismissible = true,
 }: {
   title: ReactNode;
   size?: "small" | "medium" | "large";
@@ -27,6 +28,8 @@ export function Modal({
   children: ReactNode;
   className?: string;
   initialFocus?: React.RefObject<HTMLElement | null>;
+  /** A click on the dimmed page closes it (off for questions that need an answer). */
+  dismissible?: boolean;
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const closeRef = useRef(onClose);
@@ -66,7 +69,7 @@ export function Modal({
   }, []);
 
   return (
-    <div className="blanket" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="blanket" onPointerDown={(e) => dismissible && e.target === e.currentTarget && onClose()}>
       <div ref={ref} className={cx("modal", `modal-${size}`, className)} role={role} aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
         <div className="modal-header">
           <h2 className="modal-title">{title}</h2>

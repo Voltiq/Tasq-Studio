@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.2.0 — 2026-12-01
+
+Tasq Studio now tells you when a new version is out, and moves a little more smoothly.
+
+### Added
+- **Update popup**, like the other Studio apps: when a new version is out, a dialog shows what's new and
+  installs it with one click, with its download progress. Choose **Later**, or **Skip this version**.
+  Tasq Studio checks a few seconds after it starts and every 6 hours while it runs, so it also finds updates
+  while it waits in the notification area.
+- Settings › Updates › **Ask when a new version is out**: turn it off for a quiet notice instead.
+
+### Changed
+- Subtle animations: pages fade in when you switch; icons respond on hover (the refresh arrow turns, the
+  plus rotates); rows, cards and switches answer clicks; a status you just changed pops once; dropping a
+  program on Startup apps shows a gently pulsing target. With "reduce motion" on in Windows, they stay still.
+
 ## 1.1.0 — 2026-12-01
 
 Adding a program to startup now takes a click.

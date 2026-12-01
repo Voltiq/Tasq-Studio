@@ -6,6 +6,7 @@ import "./styles/tokens.css";
 import "./styles/components.css";
 import "./styles/chrome.css";
 import "./styles/app.css";
+import "./styles/motion.css";
 
 async function start() {
   // In a plain browser there is no Rust side; fake one so the UI can be worked on.
