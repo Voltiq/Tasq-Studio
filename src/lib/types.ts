@@ -223,6 +223,32 @@ export interface Connection {
   pid: number;
 }
 
+/** A DLL (or the program itself) loaded into a process. */
+export interface ModuleInfo {
+  name: string;
+  path: string;
+  base: number;
+  size: number;
+  description: string;
+  company: string;
+}
+
+/** One handle a process holds: a file, registry key, event, another process… */
+export interface HandleInfo {
+  value: number;
+  kind: string;
+  name: string;
+  access: number;
+  pid: number | null;
+  tid: number | null;
+}
+
+export interface HandleList {
+  list: HandleInfo[];
+  /** False when Windows showed the handles but not what they point to. */
+  named: boolean;
+}
+
 export interface UsageEntry {
   key: string;
   name: string;

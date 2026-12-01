@@ -139,7 +139,24 @@ process and the renderer. Hidden in the notification area, the interface gets no
       for a quiet notice instead; checked at start and every 6 hours
 - [x] Subtle animations on hover, click, page switches and drop; none with "reduce motion"
 
+## v1.3 — Inside a process
+- [x] Modules tab: every loaded DLL (64- and 32-bit), with description, publisher, size and load address;
+      "Not by Microsoft" filter; open location, copy path
+- [x] Handles tab: per-process handle list (`ProcessHandleInformation`), object type names
+      (`ObjectTypesInformation`), names read by duplicating each handle: files as `C:\…` paths, keys as
+      `HKLM` / `HKCU` / `HKU`, pipes as `\\.\pipe\…`, processes and threads linked to the process list
+- [x] File names that can block forever (a pipe or folder with a waiting synchronous read) are read on
+      worker threads with a 120 ms limit; a stuck worker is left behind, never the interface
+- [x] Clear refusals: restart as administrator when that helps, "protected" when nothing can
+
+**Measured (v1.3 release build, not elevated):** reading the modules and handles of all 130 processes that
+Windows opens to a normal user takes 4.3 s in all; the slowest single process (1,700 handles, several
+blocked pipes) takes 0.4 s, Explorer (7,500 handles) 0.17 s.
+
 ## Later
-- [ ] Handles and modules (DLLs) per process
+- [ ] Find in every process: which app holds this file, folder, key or DLL ("the file is open in another
+      program")
+- [ ] Close a handle, with a clear warning
+- [ ] Module signatures: verified publisher from the file's Authenticode signature
 - [ ] Per-thread view with stacks
 - [ ] Remote machine monitoring

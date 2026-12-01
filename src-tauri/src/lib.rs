@@ -8,6 +8,7 @@ mod gpu;
 mod history;
 mod i18n;
 mod icons;
+mod inspect;
 mod net;
 mod nt;
 mod pdh;
@@ -231,6 +232,18 @@ async fn user_sessions() -> Vec<users::UserSession> {
 #[tauri::command]
 async fn connections(pid: Option<u32>) -> Vec<conns::Connection> {
     conns::list(pid)
+}
+
+/// The modules (DLLs) a process has loaded. Off the main thread.
+#[tauri::command]
+async fn process_modules(pid: u32) -> Result<Vec<inspect::Module>, String> {
+    inspect::modules(pid)
+}
+
+/// The handles a process holds, with what each points to. Off the main thread.
+#[tauri::command]
+async fn process_handles(pid: u32) -> Result<inspect::Handles, String> {
+    inspect::handles(pid)
 }
 
 /// Milliseconds between samples; 0 pauses.
@@ -477,6 +490,8 @@ pub fn run() {
             set_view,
             sample_now,
             process_extra,
+            process_modules,
+            process_handles,
             end_process,
             end_tree,
             tree_size,

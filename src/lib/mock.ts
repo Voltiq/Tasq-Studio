@@ -460,6 +460,70 @@ export function installMockBackend() {
       const p = procs.find((x) => x.s.pid === pid);
       return { commandLine: p ? `"${p.s.path}" --type=renderer --lang=en-GB` : null };
     },
+    process_modules: ({ pid }) => {
+      const p = procs.find((x) => x.s.pid === pid);
+      if (!p) throw "The process has already ended.";
+      if (!p.s.path) throw "This is part of the Windows kernel; it has no modules of its own.";
+      if (p.s.user === "SYSTEM") throw "Restart Tasq Studio as administrator to look inside this process.";
+      const sys = "C:\\Windows\\System32\\";
+      const ms = "Microsoft Corporation";
+      const list: [string, string, string, number][] = [
+        [p.s.path, p.s.description, p.s.company, 2.4 * MB],
+        [`${sys}ntdll.dll`, "NT Layer DLL", ms, 2.1 * MB],
+        [`${sys}KERNEL32.DLL`, "Windows NT BASE API Client DLL", ms, 760e3],
+        [`${sys}KERNELBASE.dll`, "Windows NT BASE API Client DLL", ms, 3.9 * MB],
+        [`${sys}USER32.dll`, "Multi-User Windows USER API Client DLL", ms, 1.7 * MB],
+        [`${sys}win32u.dll`, "Win32u", ms, 160e3],
+        [`${sys}GDI32.dll`, "GDI Client DLL", ms, 180e3],
+        [`${sys}ucrtbase.dll`, "Microsoft® C Runtime Library", ms, 1.1 * MB],
+        [`${sys}combase.dll`, "Microsoft COM for Windows", ms, 3.5 * MB],
+        [`${sys}dxgi.dll`, "DirectX Graphics Infrastructure", ms, 1.0 * MB],
+        [`${sys}DriverStore\\FileRepository\\nv_dispi.inf_amd64\\nvldumdx.dll`, "NVIDIA Driver Loader", "NVIDIA Corporation", 1.2 * MB],
+        ["C:\\Program Files\\Logitech\\LogiOptionsPlus\\logi_hook.dll", "Logi Options+ hook", "Logitech", 420e3],
+      ];
+      return list.map(([path, description, company, size], i) => ({
+        name: path.split("\\").pop(),
+        path,
+        base: 0x7ff800000000 + i * 0x1000000,
+        size: Math.round(size / 4096) * 4096,
+        description,
+        company,
+      }));
+    },
+    process_handles: ({ pid }) => {
+      const p = procs.find((x) => x.s.pid === pid);
+      if (!p) throw "The process has already ended.";
+      if (!p.s.path) throw "Restart Tasq Studio as administrator to look inside this process.";
+      const dir = p.s.path.replace(/\\[^\\]+$/, "");
+      const other = procs.find((x) => x.s.pid !== pid && x.s.path) ?? p;
+      const named: [string, string, Partial<{ pid: number; tid: number }>?][] = [
+        ["File", dir],
+        ["File", "C:\\Windows\\System32\\en-US\\KernelBase.dll.mui"],
+        ["File", `C:\\Users\\Alex\\AppData\\Local\\${p.s.name.replace(/\.exe$/i, "")}\\User Data\\Default\\History`],
+        ["File", "\\\\.\\pipe\\mojo.4242.1189.83127"],
+        ["File", "\\Device\\CNG"],
+        ["File", "\\Device\\Afd"],
+        ["Key", "HKLM\\SYSTEM\\ControlSet001\\Control\\Nls\\Sorting\\Versions"],
+        ["Key", "HKLM\\SOFTWARE\\Microsoft\\Windows NT\\CurrentVersion\\Image File Execution Options"],
+        ["Key", "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Internet Settings"],
+        ["Key", "HKCU\\Software\\Classes\\Local Settings"],
+        ["Section", "\\BaseNamedObjects\\windows_shell_global_counters"],
+        ["Mutant", "\\Sessions\\1\\BaseNamedObjects\\SM0:4242:304:WilStaging_02"],
+        ["Event", "\\KernelObjects\\MaximumCommitCondition"],
+        ["ALPC Port", "\\RPC Control\\OLE5A1F8E0C2D4B3A9F0E7C1D2B3A4F"],
+        ["Directory", "\\KnownDlls"],
+        ["Directory", "\\Sessions\\1\\BaseNamedObjects"],
+        ["Process", "", { pid: other.s.pid }],
+        ["Thread", "", { pid, tid: pid + 12 }],
+        ["Thread", "", { pid, tid: pid + 36 }],
+      ];
+      const unnamed = ["Event", "Event", "Event", "EtwRegistration", "EtwRegistration", "IoCompletion", "TpWorkerFactory", "WaitCompletionPacket", "Semaphore", "IRTimer", "Token"];
+      const list = [
+        ...named.map(([kind, name, x]) => ({ kind, name, pid: x?.pid ?? null, tid: x?.tid ?? null })),
+        ...Array.from({ length: 64 }, (_, i) => ({ kind: unnamed[i % unnamed.length], name: "", pid: null, tid: null })),
+      ].map((h, i) => ({ ...h, value: 4 * (i + 1) + 0x40, access: 0x1f0003 }));
+      return { list, named: p.s.user !== "SYSTEM" };
+    },
     end_process: ({ pid }) => end(pid),
     end_tree: ({ pid }) => {
       const list = treeOf(pid);

@@ -89,6 +89,45 @@
   }
 }
 
+/* ----- Properties: tabs, and the panel widening for long lists ----- */
+
+.processes-body {
+  transition: grid-template-columns var(--duration-medium) var(--ease);
+}
+
+.props-tab {
+  transition: color var(--duration-short) var(--ease);
+}
+
+.props-tab::after {
+  transition: transform var(--duration-medium) var(--spring);
+}
+
+.props-tabpanel,
+.props-panel > .props-body {
+  animation: page-in var(--duration-medium) var(--ease) backwards;
+}
+
+.inside-row {
+  transition: background-color var(--duration-xshort) var(--ease);
+}
+
+.inside-row-actions {
+  transition: opacity var(--duration-xshort) var(--ease);
+}
+
+.kind-chip {
+  transition:
+    background-color var(--duration-xshort) var(--ease),
+    border-color var(--duration-xshort) var(--ease),
+    color var(--duration-xshort) var(--ease),
+    transform var(--duration-xshort) var(--ease);
+}
+
+.kind-chip:active {
+  transform: scale(0.96);
+}
+
 /* ----- Cards and pickers ----- */
 
 .perf-device {
@@ -375,6 +414,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .main > .page,
+  .props-tabpanel,
+  .props-panel > .props-body,
   .nav-item.is-selected svg,
   .ptable-th-button svg,
   .ptable-row.is-selected .lozenge,
@@ -396,7 +437,12 @@
   .app-pick-row:hover .proc-icon,
   .perf-device:hover .perf-spark,
   .btn:hover svg,
-  .icon-btn:hover svg {
+  .icon-btn:hover svg,
+  .kind-chip:active {
     transform: none !important;
+  }
+
+  .processes-body {
+    transition: none;
   }
 }

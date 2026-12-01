@@ -947,6 +947,243 @@ body {
   gap: var(--space-100);
 }
 
+/* ----- Inside a process: modules and handles ----- */
+
+.processes-body.has-props:has(.props-panel.is-wide) {
+  grid-template-columns: minmax(0, 1fr) 32rem;
+}
+
+.props-tabs {
+  display: flex;
+  gap: 2px;
+  padding: 0 var(--space-100);
+  border-bottom: 1px solid var(--line);
+}
+
+.props-tab {
+  position: relative;
+  height: 2.25rem;
+  padding: 0 var(--space-150);
+  border: 0;
+  background: transparent;
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.props-tab:hover,
+.props-tab.is-selected {
+  color: var(--text);
+}
+
+.props-tab::after {
+  content: "";
+  position: absolute;
+  left: var(--space-100);
+  right: var(--space-100);
+  bottom: -1px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+  transform: scaleX(0);
+}
+
+.props-tab.is-selected::after {
+  transform: scaleX(1);
+}
+
+.props-tab:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+  border-radius: var(--r-sm);
+}
+
+.props-tabpanel {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+
+.inside {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-100);
+  flex: 1;
+  min-height: 0;
+  padding: var(--space-150) var(--space-200) 0;
+}
+
+.inside-tools {
+  display: flex;
+  align-items: center;
+  gap: var(--space-075);
+}
+
+.inside-tools .search {
+  flex: 1;
+}
+
+.inside-summary .segmented {
+  align-self: auto;
+}
+
+.inside-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  max-height: 3.5rem;
+  overflow: auto;
+}
+
+.kind-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 1.5rem;
+  padding: 0 9px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-subtle);
+  font-size: 0.75rem;
+}
+
+.kind-chip b {
+  color: var(--text);
+  font-weight: var(--font-weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.kind-chip:hover {
+  color: var(--text);
+}
+
+.kind-chip.is-selected {
+  border-color: var(--accent-line);
+  background: color-mix(in oklab, var(--accent) 16%, var(--surface-2));
+  color: var(--text);
+}
+
+.inside-list {
+  flex: 1;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--space-100));
+  padding: 0 0 var(--space-150);
+  overflow: auto;
+  list-style: none;
+}
+
+.inside-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  min-height: 2rem;
+  padding: 4px var(--space-100);
+  border-radius: var(--r-sm);
+  font-size: var(--font-size-small);
+}
+
+.inside-row:hover {
+  background: var(--wash);
+}
+
+.inside-row.is-handle {
+  align-items: baseline;
+}
+
+.inside-row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.inside-row-text b {
+  font-weight: var(--font-weight-medium);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inside-row-text > span {
+  color: var(--text-subtle);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inside-row-text.is-name > span {
+  color: var(--text);
+  font-size: var(--font-size-small);
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.inside-row-meta {
+  flex: none;
+  color: var(--text-subtlest);
+  font-size: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.inside-row-actions {
+  display: flex;
+  flex: none;
+  opacity: 0;
+}
+
+.inside-row:hover .inside-row-actions,
+.inside-row:focus-within .inside-row-actions {
+  opacity: 1;
+}
+
+.kind-tag {
+  flex: none;
+  width: 6.5rem;
+  color: var(--text-subtle);
+  font-size: 0.75rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.inside-status {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-150);
+  padding: var(--space-400) var(--space-200);
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+  text-align: center;
+}
+
+.inside-status p {
+  margin: 0;
+}
+
+.inside-more {
+  margin: 0;
+  padding: 0 0 var(--space-150);
+  color: var(--text-subtlest);
+  font-size: 0.75rem;
+  text-align: center;
+}
+
+.inside-notice {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-100);
+  padding: var(--space-100) var(--space-150);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+}
+
 .affinity-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0 — 2026-12-01
+
+See what a process has loaded and what it holds open.
+
+### Added
+- **Modules** tab in a process's properties: every DLL it has loaded, with its description, publisher and
+  size, the program itself first. **Not by Microsoft** narrows the list to add-ins from other companies
+  (graphics drivers, hooks, antivirus); open a module's folder or copy its path.
+- **Handles** tab: the files, folders, registry keys, events, pipes, other processes and threads it holds
+  open, with paths as you know them (`C:\…`, `HKCU\…`, `\\.\pipe\…`). Filter by type with one click,
+  search, and jump to a process it holds. Unnamed handles are hidden unless you ask for them.
+- Without administrator rights, Windows keeps some processes closed; the tabs say so and offer a restart
+  as administrator. Processes that Windows protects even from administrators say that instead.
+
+### Changed
+- The properties panel widens for the Modules and Handles lists, and narrows again for the Overview.
+
 ## 1.2.1 — 2026-12-01
 
 Up-to-date building blocks under the hood; nothing changes in how you use Tasq Studio.
