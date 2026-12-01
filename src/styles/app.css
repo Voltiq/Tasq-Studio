@@ -179,6 +179,26 @@ body {
   margin-left: auto;
 }
 
+.page-actions .segmented {
+  flex-wrap: nowrap;
+}
+
+/* In a narrow window the secondary buttons keep their icon; the name stays in the tooltip and for screen readers. */
+@media (max-width: 1240px) {
+  .page-actions .btn-squeeze {
+    padding-inline: 0.5rem;
+  }
+
+  .page-actions .btn-squeeze .btn-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
 .segment svg {
   margin-right: 6px;
 }
@@ -1182,6 +1202,104 @@ body {
   background: var(--surface-2);
   color: var(--text-subtle);
   font-size: var(--font-size-small);
+}
+
+/* ----- Find in processes ----- */
+
+.find-form {
+  display: flex;
+  gap: var(--space-100);
+  margin-top: var(--space-150);
+}
+
+.find-form .search-input {
+  flex: 1;
+}
+
+.find-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-075);
+  margin-top: var(--space-150);
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+}
+
+.find-summary {
+  margin: var(--space-150) 0 0;
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+}
+
+.find-dialog .inside-notice {
+  margin-top: var(--space-150);
+}
+
+.find-results {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-150);
+  max-height: min(26rem, 52vh);
+  margin-top: var(--space-150);
+  padding-right: 4px;
+  overflow: auto;
+}
+
+.find-group {
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.find-group-head {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: var(--space-100);
+  min-height: 2.5rem;
+  padding: 4px var(--space-100) 4px var(--space-150);
+  border-bottom: 1px solid var(--line);
+  border-radius: var(--r-md) var(--r-md) 0 0;
+  background: var(--surface-2);
+  font-size: var(--font-size-small);
+}
+
+.find-group-head .proc-icon {
+  flex: none;
+  width: 18px;
+  height: 18px;
+}
+
+.find-group-head b {
+  font-weight: var(--font-weight-semibold);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.find-group-head .muted {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.find-group-actions {
+  display: flex;
+  flex: none;
+  gap: var(--space-075);
+}
+
+.find-items {
+  margin: 0;
+  padding: 4px;
+  list-style: none;
+}
+
+.find-items mark {
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--accent) 30%, transparent);
+  color: inherit;
 }
 
 .affinity-grid {

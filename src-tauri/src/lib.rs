@@ -246,6 +246,34 @@ async fn process_handles(pid: u32) -> Result<inspect::Handles, String> {
     inspect::handles(pid)
 }
 
+/// Bumped by each search and by Stop; a search runs while the number is still its own.
+static FIND_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+
+/// Searches every process for a file, folder, key or DLL, streaming what it finds.
+#[tauri::command]
+async fn find_in_processes(query: String, on_event: Channel<inspect::FindEvent>) -> Result<(), String> {
+    if inspect::find_needle(&query).chars().count() < 2 {
+        return Err("Type at least two characters.".into());
+    }
+    let generation = FIND_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
+    tauri::async_runtime::spawn_blocking(move || {
+        inspect::find(
+            &query,
+            || FIND_GENERATION.load(Ordering::SeqCst) == generation,
+            |e| {
+                let _ = on_event.send(e);
+            },
+        )
+    })
+    .await
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn cancel_find() {
+    FIND_GENERATION.fetch_add(1, Ordering::SeqCst);
+}
+
 /// Milliseconds between samples; 0 pauses.
 #[tauri::command]
 fn set_interval(app: State<App>, ms: u64) {
@@ -492,6 +520,8 @@ pub fn run() {
             process_extra,
             process_modules,
             process_handles,
+            find_in_processes,
+            cancel_find,
             end_process,
             end_tree,
             tree_size,

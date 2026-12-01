@@ -47,6 +47,7 @@ export default function App() {
   const [settings, setSettings] = useState(false);
   const [focusSearch, setFocusSearch] = useState(0);
   const [runRequest, setRunRequest] = useState(0);
+  const [findRequest, setFindRequest] = useState(0);
   const [exportRequest, setExportRequest] = useState(0);
   const [mini, setMini] = useState(false);
   const [shortcuts, setShortcuts] = useState(false);
@@ -211,6 +212,10 @@ export default function App() {
       } else if (mod && e.key >= "1" && e.key <= "6") {
         e.preventDefault();
         setPage(PAGE_KEYS[Number(e.key) - 1]);
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === "f") {
+        e.preventDefault();
+        setPage("processes");
+        setFindRequest((n) => n + 1);
       } else if (mod && e.key.toLowerCase() === "f") {
         e.preventDefault();
         setPage("processes");
@@ -288,7 +293,7 @@ export default function App() {
         <Nav page={page} onPage={setPage} onSettings={() => setSettings(true)} compact={compact} onCompact={setCompact} />
         <main className="main">
           {page === "processes" ? (
-            <ProcessesPage prefs={prefs} setPrefs={setPrefs} openMenu={setMenu} focusSearch={focusSearch} runRequest={runRequest} revealRequest={revealRequest} exportRequest={exportRequest} />
+            <ProcessesPage prefs={prefs} setPrefs={setPrefs} openMenu={setMenu} focusSearch={focusSearch} runRequest={runRequest} revealRequest={revealRequest} exportRequest={exportRequest} findRequest={findRequest} />
           ) : page === "performance" ? (
             <PerformancePage prefs={prefs} setPrefs={setPrefs} />
           ) : page === "startup" ? (

@@ -10,6 +10,7 @@ export function ShortcutsDialog({ onClose }: { onClose: () => void }) {
       [
         ["Ctrl+1 … Ctrl+6", t("Go to a page")],
         ["Ctrl+F", t("Search processes")],
+        ["Ctrl+Shift+F", t("Find in processes")],
         ["Ctrl+N", t("Run new task")],
         ["F5", t("Refresh now")],
         ["Ctrl+P", t("Pause or resume refreshing")],

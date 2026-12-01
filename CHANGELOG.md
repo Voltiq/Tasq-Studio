@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.4.0 — 2026-12-01
+
+Find out which app is holding a file.
+
+### Added
+- **Find in processes** (`Ctrl+Shift+F`, or the button on the Processes page): type part of a path or
+  name, such as a document, a folder, a registry key or a DLL, and Tasq Studio searches the open files,
+  keys and loaded modules of every process. Results appear as each process is read, grouped by app, with
+  the matching part highlighted. **Show** takes you to the process; **End task** ends it, for when Windows
+  says a file is open in another program. Close the dialog and open it again: your last search is still there.
+- Without administrator rights the search says how many processes Windows kept closed to it, and offers a
+  restart as administrator.
+
+### Changed
+- In a narrow window, the Processes page's Columns, Export, Find and Run buttons show just their icons.
+
 ## 1.3.0 — 2026-12-01
 
 See what a process has loaded and what it holds open.

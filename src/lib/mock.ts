@@ -285,6 +285,7 @@ export function installMockBackend() {
   const callbacks = new Map<number, (e: unknown) => void>();
   let nextCb = 1;
   let channel: { id: number; index: number } | null = null;
+  let findRun = 0;
   let interval = 1000;
   let timer: number | undefined;
   let seq = 0;
@@ -523,6 +524,51 @@ export function installMockBackend() {
         ...Array.from({ length: 64 }, (_, i) => ({ kind: unnamed[i % unnamed.length], name: "", pid: null, tid: null })),
       ].map((h, i) => ({ ...h, value: 4 * (i + 1) + 0x40, access: 0x1f0003 }));
       return { list, named: p.s.user !== "SYSTEM" };
+    },
+    find_in_processes: ({ query, onEvent }) => {
+      const needle = String(query).trim().toLowerCase();
+      if (needle.length < 2) throw "Type at least two characters.";
+      const send = (message: unknown) => callbacks.get(onEvent.id)?.({ index: findIndex++, message });
+      let findIndex = 0;
+      const mine = ++findRun;
+      const list = procs.filter((p) => p.s.pid > 4);
+      const sys = "C:\\Windows\\System32\\";
+      const total = list.length;
+      send({ event: "progress", done: 0, total });
+      let done = 0;
+      let skipped = 0;
+      const step = () => {
+        if (mine !== findRun) return send({ event: "done", searched: done - skipped, skipped, truncated: false, cancelled: true });
+        for (const p of list.slice(done, done + 6)) {
+          done++;
+          if (p.s.user === "SYSTEM") {
+            skipped++;
+            continue;
+          }
+          const dir = p.s.path.replace(/\\[^\\]+$/, "");
+          const held = [
+            ["DLL", p.s.path],
+            ["DLL", `${sys}kernel32.dll`],
+            ["DLL", `${sys}ntdll.dll`],
+            ["File", dir],
+            ["File", `C:\\Users\\Alex\\Documents\\Quarterly report.docx`],
+            ["Key", "HKLM\\SOFTWARE\\Microsoft\\Windows\\CurrentVersion"],
+          ].filter(([, name], i) => name.toLowerCase().includes(needle) && (i !== 4 || p.s.name === "WINWORD.EXE" || p.s.pid % 7 === 0));
+          if (held.length)
+            send({
+              event: "hits",
+              hits: held.map(([kind, name], i) => ({ pid: p.s.pid, started: p.s.started, process: p.s.name, kind, name, handle: kind === "DLL" ? null : 0x40 + i * 4 })),
+            });
+        }
+        send({ event: "progress", done, total });
+        if (done < total) window.setTimeout(step, 60);
+        else send({ event: "done", searched: done - skipped, skipped, truncated: false, cancelled: false });
+      };
+      window.setTimeout(step, 60);
+      return new Promise((resolve) => window.setTimeout(resolve, 60 * (total / 6 + 2)));
+    },
+    cancel_find: () => {
+      findRun++;
     },
     end_process: ({ pid }) => end(pid),
     end_tree: ({ pid }) => {

@@ -249,6 +249,22 @@ export interface HandleList {
   named: boolean;
 }
 
+/** Something a process holds that matches a search in every process. */
+export interface FindHit {
+  pid: number;
+  started: number;
+  process: string;
+  /** "DLL", or the handle's type (File, Key). */
+  kind: string;
+  name: string;
+  handle: number | null;
+}
+
+export type FindEvent =
+  | { event: "progress"; done: number; total: number }
+  | { event: "hits"; hits: FindHit[] }
+  | { event: "done"; searched: number; skipped: number; truncated: boolean; cancelled: boolean };
+
 export interface UsageEntry {
   key: string;
   name: string;

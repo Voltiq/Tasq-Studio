@@ -4,7 +4,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { store } from "./store";
 import { setNetAvailable } from "./columns";
 import { currentLanguage, te } from "./i18n";
-import type { Connection, HandleList, Machine, ModuleInfo, Tick } from "./types";
+import type { Connection, FindEvent, HandleList, Machine, ModuleInfo, Tick } from "./types";
 
 let channel: Channel<Tick> | null = null;
 
@@ -27,6 +27,13 @@ export const sampleNow = () => invoke<void>("sample_now");
 export const processExtra = (pid: number) => invoke<{ commandLine: string | null }>("process_extra", { pid });
 export const processModules = (pid: number) => invoke<ModuleInfo[]>("process_modules", { pid });
 export const processHandles = (pid: number) => invoke<HandleList>("process_handles", { pid });
+/** Searches every process for a file, folder, key or DLL; `onEvent` hears progress and results. */
+export function findInProcesses(query: string, onEvent: (e: FindEvent) => void) {
+  const ch = new Channel<FindEvent>();
+  ch.onmessage = onEvent;
+  return invoke<void>("find_in_processes", { query, onEvent: ch });
+}
+export const cancelFind = () => invoke<void>("cancel_find");
 export const endProcess = (pid: number, started: number) => invoke<void>("end_process", { pid, started });
 export const endTree = (pid: number, started: number) => invoke<{ ended: number; error: string | null }>("end_tree", { pid, started });
 export const treeSize = (pid: number) => invoke<number>("tree_size", { pid });

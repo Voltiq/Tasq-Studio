@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Columns3, CircleX, Copy, Download, FileJson, FileSpreadsheet, Cpu, FolderOpen, Gauge, Globe, Info, Leaf, ListTree, Pause, Play, Rows3, Search, SquareTerminal, X, LayoutList } from "lucide-react";
+import { Columns3, CircleX, Copy, Download, FileSearch, FileJson, FileSpreadsheet, Cpu, FolderOpen, Gauge, Globe, Info, Leaf, ListTree, Pause, Play, Rows3, Search, SquareTerminal, X, LayoutList } from "lucide-react";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
 import * as api from "../lib/api";
 import { COLUMN_BY_ID, type Column } from "../lib/columns";
@@ -20,6 +20,7 @@ import { AffinityDialog } from "../components/AffinityDialog";
 import { ColumnsDialog } from "../components/ColumnsDialog";
 import { processesCsv, processesJson, saveText, stamp } from "../lib/exporter";
 import { copyText, PropertiesPanel } from "../components/PropertiesPanel";
+import { FindDialog } from "../components/FindDialog";
 
 export interface ProcessesPageProps {
   prefs: Prefs;
@@ -32,9 +33,11 @@ export interface ProcessesPageProps {
   revealRequest: { pid: number; n: number } | null;
   /** Bumped by Ctrl+E. */
   exportRequest: number;
+  /** Bumped by Ctrl+Shift+F. */
+  findRequest: number;
 }
 
-export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runRequest, revealRequest, exportRequest }: ProcessesPageProps) {
+export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runRequest, revealRequest, exportRequest, findRequest }: ProcessesPageProps) {
   const store = useStore();
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
@@ -42,6 +45,7 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
   const [collapsed, setCollapsed] = useState<Set<string>>(() => new Set());
   const [ending, setEnding] = useState<EndRequest | null>(null);
   const [running, setRunning] = useState(false);
+  const [finding, setFinding] = useState(false);
   const [props, setProps] = useState<{ pid: number; started: number } | null>(null);
   const [affinity, setAffinity] = useState<Proc | null>(null);
   const [choosing, setChoosing] = useState(false);
@@ -58,6 +62,10 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
   useEffect(() => {
     if (runRequest) setRunning(true);
   }, [runRequest]);
+
+  useEffect(() => {
+    if (findRequest) setFinding(true);
+  }, [findRequest]);
 
   const columns = useMemo(() => prefs.columns.map((id) => COLUMN_BY_ID.get(id)).filter(Boolean) as Column[], [prefs.columns]);
   const sortColumn = COLUMN_BY_ID.get(prefs.sort.key) ?? COLUMN_BY_ID.get("cpu")!;
@@ -399,13 +407,16 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
               </button>
             ))}
           </div>
-          <Button iconBefore={Columns3} onClick={() => setChoosing(true)} tooltip={t("Choose the columns to show")}>
+          <Button className="btn-squeeze" iconBefore={Columns3} onClick={() => setChoosing(true)} tooltip={t("Choose the columns to show")}>
             {t("Columns")}
           </Button>
-          <Button iconBefore={Download} onClick={(e) => exportMenu(e.currentTarget)} tooltip={t("Export the process list")} shortcut="Ctrl+E">
+          <Button className="btn-squeeze" iconBefore={Download} onClick={(e) => exportMenu(e.currentTarget)} tooltip={t("Export the process list")} shortcut="Ctrl+E">
             {t("Export")}
           </Button>
-          <Button iconBefore={SquareTerminal} onClick={() => setRunning(true)} shortcut="Ctrl+N" tooltip={t("Start a program, open a folder or document")}>
+          <Button className="btn-squeeze" iconBefore={FileSearch} onClick={() => setFinding(true)} shortcut="Ctrl+Shift+F" tooltip={t("Which app holds a file, folder, key or DLL")}>
+            {t("Find in processes")}
+          </Button>
+          <Button className="btn-squeeze" iconBefore={SquareTerminal} onClick={() => setRunning(true)} shortcut="Ctrl+N" tooltip={t("Start a program, open a folder or document")}>
             {t("Run new task")}
           </Button>
           <Button appearance="danger" iconBefore={CircleX} disabled={!proc} onClick={() => row && askEnd(row, false)} shortcut="Del">
@@ -459,6 +470,22 @@ export function ProcessesPage({ prefs, setPrefs, openMenu, focusSearch, runReque
         )}
       </div>
       {ending && <EndDialog request={ending} onConfirm={() => endNow(ending)} onClose={() => setEnding(null)} />}
+      {finding && (
+        <FindDialog
+          onClose={() => setFinding(false)}
+          onShow={(pid) => {
+            setFinding(false);
+            reveal(pid);
+          }}
+          onEnd={(pid) => {
+            const p = store.procs.get(pid);
+            setFinding(false);
+            if (!p) return;
+            const r = rows.find((x) => x.proc?.pid === pid);
+            askEnd(r ?? { key: `p${pid}`, kind: "proc", depth: 0, proc: p, agg: { cpu: 0, mem: 0, disk: 0, net: 0, gpu: 0, gpuMem: 0, count: 1 }, hasChildren: false, expanded: false, match: false }, false);
+          }}
+        />
+      )}
       {running && <RunDialog onClose={() => setRunning(false)} elevated={!!store.machine?.elevated} />}
       {affinity && <AffinityDialog proc={affinity} onClose={() => setAffinity(null)} />}
       {choosing && <ColumnsDialog columns={prefs.columns} onSave={(columns) => setPrefs({ columns })} onClose={() => setChoosing(false)} />}

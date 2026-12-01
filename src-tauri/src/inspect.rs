@@ -146,7 +146,8 @@ mod win {
         V.get_or_init(Default::default)
     }
 
-    pub fn modules(pid: u32) -> Result<Vec<Module>, String> {
+    /// The modules of `pid`; `with_versions` also reads each file's description and publisher.
+    pub fn modules_of(pid: u32, with_versions: bool) -> Result<Vec<Module>, String> {
         if pid == 0 || pid == 4 {
             return Err(KERNEL.into());
         }
@@ -176,7 +177,7 @@ mod win {
         }
         let mut buf = vec![0u16; 32768];
         let mut out = Vec::with_capacity(mods.len());
-        let mut cache = versions().lock();
+        let mut cache = with_versions.then(|| versions().lock());
         for m in mods {
             let len = unsafe { K32GetModuleFileNameExW(h.0, m, buf.as_mut_ptr(), buf.len() as u32) } as usize;
             if len == 0 {
@@ -185,7 +186,10 @@ mod win {
             let path = pretty_path(&String::from_utf16_lossy(&buf[..len]));
             let mut info: MODULEINFO = unsafe { std::mem::zeroed() };
             unsafe { K32GetModuleInformation(h.0, m, &mut info, size_of::<MODULEINFO>() as u32) };
-            let (description, company) = cache.entry(path.to_lowercase()).or_insert_with(|| version_strings(&path)).clone();
+            let (description, company) = match cache.as_mut() {
+                Some(c) => c.entry(path.to_lowercase()).or_insert_with(|| version_strings(&path)).clone(),
+                None => Default::default(),
+            };
             out.push(Module {
                 name: path.rsplit('\\').next().unwrap_or(&path).to_string(),
                 base: info.lpBaseOfDll as u64,
@@ -354,7 +358,16 @@ mod win {
         })
     }
 
+    pub fn modules(pid: u32) -> Result<Vec<Module>, String> {
+        modules_of(pid, true)
+    }
+
     pub fn handles(pid: u32) -> Result<Handles, String> {
+        handles_of(pid, None)
+    }
+
+    /// The handles of `pid`, only of the types in `only` when it is given (the others aren't named or listed).
+    pub fn handles_of(pid: u32, only: Option<&[&str]>) -> Result<Handles, String> {
         if pid == 0 {
             return Err(KERNEL.into());
         }
@@ -375,6 +388,9 @@ mod win {
         let mut files = Vec::new();
         for e in entries {
             let kind = types.get(&e.ObjectTypeIndex).cloned().unwrap_or_else(|| format!("Type {}", e.ObjectTypeIndex));
+            if only.is_some_and(|o| !o.contains(&kind.as_str())) {
+                continue;
+            }
             let mut item = HandleInfo { value: e.HandleValue as u64, kind, name: String::new(), access: e.GrantedAccess, pid: None, tid: None };
             let mut dup: HANDLE = std::ptr::null_mut();
             if named && unsafe { DuplicateHandle(h.0, e.HandleValue as HANDLE, me, &mut dup, 0, 0, DUPLICATE_SAME_ACCESS) } != 0 {
@@ -407,7 +423,7 @@ mod win {
 }
 
 #[cfg(windows)]
-pub use win::{handles, modules};
+pub use win::{handles, handles_of, modules, modules_of};
 
 #[cfg(not(windows))]
 pub fn modules(_pid: u32) -> Result<Vec<Module>, String> {
@@ -417,6 +433,144 @@ pub fn modules(_pid: u32) -> Result<Vec<Module>, String> {
 #[cfg(not(windows))]
 pub fn handles(_pid: u32) -> Result<Handles, String> {
     Err(NEED_ADMIN.into())
+}
+
+#[cfg(not(windows))]
+pub fn modules_of(_pid: u32, _with_versions: bool) -> Result<Vec<Module>, String> {
+    Err(NO_MODULES.into())
+}
+
+#[cfg(not(windows))]
+pub fn handles_of(_pid: u32, _only: Option<&[&str]>) -> Result<Handles, String> {
+    Err(NEED_ADMIN.into())
+}
+
+// ----- Find in every process -----
+
+/// Something a process holds that matches a search: a loaded DLL, or a file or key handle.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Hit {
+    pub pid: u32,
+    /// When the process started (ms since 1970), so an ended one isn't mistaken for a new one.
+    pub started: u64,
+    pub process: String,
+    /// "DLL", or the handle's type (File, Key).
+    pub kind: String,
+    pub name: String,
+    pub handle: Option<u64>,
+}
+
+/// What a search reports while it runs.
+#[derive(Serialize, Clone, Debug)]
+#[serde(tag = "event", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum FindEvent {
+    Progress { done: usize, total: usize },
+    Hits { hits: Vec<Hit> },
+    Done { searched: usize, skipped: usize, truncated: bool, cancelled: bool },
+}
+
+/// Handle types a search looks at: the ones that point to files, folders and registry keys.
+const FIND_KINDS: &[&str] = &["File", "Key"];
+/// More than this and the search stops: the words are too common to be useful.
+pub const MAX_HITS: usize = 2000;
+
+/// The search text as it's compared: trimmed, without surrounding quotes, lower case.
+pub fn find_needle(query: &str) -> String {
+    query.trim().trim_matches(|c| c == '"' || c == '\'').trim().to_lowercase()
+}
+
+/// The modules and handles of one process that match `needle` (lower case).
+/// None when Windows let us see neither.
+pub fn find_in(pid: u32, needle: &str) -> Option<Vec<(String, String, Option<u64>)>> {
+    let mods = modules_of(pid, false);
+    let hs = handles_of(pid, Some(FIND_KINDS));
+    if mods.is_err() && hs.is_err() {
+        return None;
+    }
+    let mut out = Vec::new();
+    for m in mods.unwrap_or_default() {
+        if m.path.to_lowercase().contains(needle) {
+            out.push(("DLL".to_string(), m.path, None));
+        }
+    }
+    if let Ok(hs) = hs {
+        for h in hs.list {
+            if !h.name.is_empty() && h.name.to_lowercase().contains(needle) {
+                out.push((h.kind, h.name, Some(h.value)));
+            }
+        }
+    }
+    Some(out)
+}
+
+/// Searches every process for `query`, a few at a time, telling `emit` as it goes.
+/// Stops early when `alive` turns false (a newer search, or Stop).
+#[cfg(windows)]
+pub fn find(query: &str, alive: impl Fn() -> bool + Sync, emit: impl Fn(FindEvent) + Sync) {
+    use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
+    let needle = find_needle(query);
+    let me = std::process::id();
+    let procs: Vec<_> = crate::procs::Snapshotter::default()
+        .take()
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|p| p.pid != 0 && p.pid != me)
+        .collect();
+    let total = procs.len();
+    let next = AtomicUsize::new(0);
+    let done = AtomicUsize::new(0);
+    let skipped = AtomicUsize::new(0);
+    let found = AtomicUsize::new(0);
+    let full = AtomicBool::new(false);
+    emit(FindEvent::Progress { done: 0, total });
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| loop {
+                if !alive() || full.load(Ordering::Relaxed) {
+                    break;
+                }
+                let i = next.fetch_add(1, Ordering::Relaxed);
+                let Some(p) = procs.get(i) else { break };
+                match find_in(p.pid, &needle) {
+                    None => {
+                        skipped.fetch_add(1, Ordering::Relaxed);
+                    }
+                    Some(hits) if !hits.is_empty() => {
+                        let started = crate::procs::filetime_to_unix_ms(p.create_time);
+                        let room = MAX_HITS.saturating_sub(found.fetch_add(hits.len(), Ordering::Relaxed));
+                        if room < hits.len() {
+                            full.store(true, Ordering::Relaxed);
+                        }
+                        let hits = hits
+                            .into_iter()
+                            .take(room)
+                            .map(|(kind, name, handle)| Hit { pid: p.pid, started, process: p.name.clone(), kind, name, handle })
+                            .collect::<Vec<_>>();
+                        if !hits.is_empty() && alive() {
+                            emit(FindEvent::Hits { hits });
+                        }
+                    }
+                    Some(_) => {}
+                }
+                let d = done.fetch_add(1, Ordering::Relaxed) + 1;
+                if alive() {
+                    emit(FindEvent::Progress { done: d, total });
+                }
+            });
+        }
+    });
+    emit(FindEvent::Done {
+        searched: done.load(Ordering::Relaxed) - skipped.load(Ordering::Relaxed),
+        skipped: skipped.load(Ordering::Relaxed),
+        truncated: full.load(Ordering::Relaxed),
+        cancelled: !alive(),
+    });
+}
+
+#[cfg(not(windows))]
+pub fn find(_query: &str, _alive: impl Fn() -> bool + Sync, emit: impl Fn(FindEvent) + Sync) {
+    emit(FindEvent::Done { searched: 0, skipped: 0, truncated: false, cancelled: false });
 }
 
 #[cfg(test)]
@@ -459,6 +613,58 @@ mod tests {
         let _ = std::fs::remove_file(&dir);
 
         assert_eq!(modules(4).unwrap_err(), KERNEL);
+    }
+
+    /// A whole search, timed. `cargo test --release find_everywhere -- --ignored --nocapture`
+    #[cfg(windows)]
+    #[test]
+    #[ignore]
+    fn find_everywhere() {
+        for q in ["kernel32.dll", "onedrive", r"hklm\software\microsoft"] {
+            let t = std::time::Instant::now();
+            let hits = std::sync::Mutex::new(0usize);
+            let last = std::sync::Mutex::new(None);
+            find(q, || true, |e| match e {
+                FindEvent::Hits { hits: h } => *hits.lock().unwrap() += h.len(),
+                FindEvent::Done { .. } => *last.lock().unwrap() = Some(e),
+                _ => {}
+            });
+            println!("{q}: {} hits in {} ms, {:?}", hits.lock().unwrap(), t.elapsed().as_millis(), last.lock().unwrap());
+        }
+    }
+
+    #[test]
+    fn search_text() {
+        assert_eq!(find_needle("  \"C:\\Users\\Alex\\Report.DOCX\"  "), r"c:\users\alex\report.docx");
+        assert_eq!(find_needle("'nvldumdx.dll'"), "nvldumdx.dll");
+    }
+
+    /// A child process holding a file open is found by the file's name, and so is a DLL it loads.
+    #[cfg(windows)]
+    #[test]
+    fn finds_who_holds_a_file() {
+        let path = std::env::temp_dir().join(format!("tasq-find-{}.txt", std::process::id()));
+        std::fs::write(&path, "x").unwrap();
+        // PowerShell opens the file and waits, so it holds a handle to it.
+        let script = format!("$f=[IO.File]::OpenRead('{}'); Start-Sleep 20", path.display());
+        let mut child = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &script]).spawn().unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().to_string();
+        let mut hits = Vec::new();
+        for _ in 0..40 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            if let Some(h) = find_in(child.id(), &find_needle(&name)) {
+                if !h.is_empty() {
+                    hits = h;
+                    break;
+                }
+            }
+        }
+        let dll = find_in(child.id(), "kernel32.dll").unwrap_or_default();
+        let _ = child.kill();
+        let _ = child.wait();
+        let _ = std::fs::remove_file(&path);
+        assert!(hits.iter().any(|(k, n, h)| k == "File" && n.to_lowercase().ends_with(&name.to_lowercase()) && h.is_some()), "{hits:?}");
+        assert!(dll.iter().any(|(k, _, h)| k == "DLL" && h.is_none()));
     }
 
     /// Every running process, timed: nothing may hang. `cargo test --release survey -- --ignored --nocapture`

@@ -153,9 +153,18 @@ process and the renderer. Hidden in the notification area, the interface gets no
 Windows opens to a normal user takes 4.3 s in all; the slowest single process (1,700 handles, several
 blocked pipes) takes 0.4 s, Explorer (7,500 handles) 0.17 s.
 
+## v1.4 — Find in every process
+- [x] Search every process's file and key handles and loaded modules for part of a path or name
+      (`Ctrl+Shift+F`); results streamed as each process is read, grouped by app, match highlighted
+- [x] Four processes read at a time, only `File` and `Key` handles named, no version info for modules;
+      a newer search or Stop ends the old one; at most 2,000 results
+- [x] Show the process, or end it, from the results; the last search is kept while the app runs
+- [x] Says how many processes Windows kept closed without administrator rights
+
+**Measured (v1.4 release build, not elevated, ~300 processes, 123 readable):** a whole search takes
+0.9 s, whether it finds 130 results (`kernel32.dll`) or 1,756 (`hklm\software\microsoft`).
+
 ## Later
-- [ ] Find in every process: which app holds this file, folder, key or DLL ("the file is open in another
-      program")
 - [ ] Close a handle, with a clear warning
 - [ ] Module signatures: verified publisher from the file's Authenticode signature
 - [ ] Per-thread view with stacks
