@@ -231,8 +231,31 @@ const SERVICES: [string, string, string, string, string][] = [
   ["XblAuthManager", "Xbox Live Auth Manager", "stopped", "disabled", "netsvcs"],
 ];
 
+const STARTUP_CANDIDATES = [
+  { name: "Discord", path: "C:\\Users\\Alex\\AppData\\Local\\Discord\\Update.exe", args: "--processStart Discord.exe" },
+  { name: "Google Chrome", path: "C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe", args: "" },
+  { name: "Microsoft Edge", path: "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe", args: "" },
+  { name: "Notepad++", path: "C:\\Program Files\\Notepad++\\notepad++.exe", args: "" },
+  { name: "OBS Studio", path: "C:\\Program Files\\obs-studio\\bin\\64bit\\obs64.exe", args: "" },
+  { name: "Obsidian", path: "C:\\Users\\Alex\\AppData\\Local\\Programs\\Obsidian\\Obsidian.exe", args: "" },
+  { name: "OneDrive", path: "C:\\Users\\Alex\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe", args: "" },
+  { name: "Slack", path: "C:\\Users\\Alex\\AppData\\Local\\slack\\slack.exe", args: "" },
+  { name: "Spotify", path: "C:\\Users\\Alex\\AppData\\Roaming\\Spotify\\Spotify.exe", args: "" },
+  { name: "Steam", path: "C:\\Program Files (x86)\\Steam\\steam.exe", args: "" },
+  { name: "Tasq Studio", path: "C:\\Users\\Alex\\AppData\\Local\\Tasq Studio\\tasq-studio.exe", args: "" },
+  { name: "Visual Studio Code", path: "C:\\Users\\Alex\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe", args: "" },
+];
+
 export function installMockBackend() {
-  const startup = { Spotify: false, Steam: true, Teams: true };
+  let startupList: any[] = [
+    { id: "hkcu-run|OneDrive", name: "Microsoft OneDrive", command: '"C:\\Users\\Alex\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /background', path: "C:\\Users\\Alex\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe", publisher: "Microsoft Corporation", location: "HKCU\\…\\Run", scope: "user", enabled: true, canChange: true, disabledAt: null },
+    { id: "hkcu-run|Spotify", name: "Spotify", command: '"C:\\Users\\Alex\\AppData\\Roaming\\Spotify\\Spotify.exe" --autostart --minimized', path: "C:\\Users\\Alex\\AppData\\Roaming\\Spotify\\Spotify.exe", publisher: "Spotify Ltd", location: "HKCU\\…\\Run", scope: "user", enabled: true, canChange: true, disabledAt: null },
+    { id: "hkcu-run|Steam", name: "Steam", command: '"C:\\Program Files (x86)\\Steam\\steam.exe" -silent', path: "C:\\Program Files (x86)\\Steam\\steam.exe", publisher: "Valve Corporation", location: "HKCU\\…\\Run", scope: "user", enabled: true, canChange: true, disabledAt: null },
+    { id: "hklm-run|SecurityHealth", name: "Windows Security notification icon", command: "%windir%\\system32\\SecurityHealthSystray.exe", path: "C:\\Windows\\system32\\SecurityHealthSystray.exe", publisher: "Microsoft Corporation", location: "HKLM\\…\\Run", scope: "machine", enabled: true, canChange: false, disabledAt: null },
+    { id: "user-folder|Teams.lnk", name: "Teams", command: "C:\\Users\\Alex\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Teams.lnk", path: "C:\\Program Files\\WindowsApps\\MSTeams\\ms-teams.exe", publisher: "Microsoft Corporation", location: "Startup folder", scope: "user", enabled: true, canChange: true, disabledAt: null },
+  ];
+  startupList[1].enabled = false;
+  startupList[1].disabledAt = Date.now() - 86400e3 * 12;
   const serviceState: Record<string, string> = {};
   let alertRules = [
     { id: "process-cpu", kind: "processCpu", threshold: 80, seconds: 30, enabled: true },
@@ -452,16 +475,37 @@ export function installMockBackend() {
     },
     program_icons: ({ paths }) => paths.map(() => null),
     hardware: () => ({ disks: m.disks, nets: m.nets, gpus: m.gpus }),
-    startup_items: () => [
-      { id: "hkcu-run|OneDrive", name: "Microsoft OneDrive", command: '"C:\\Users\\Alex\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /background', path: "C:\\Users\\Alex\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe", publisher: "Microsoft Corporation", location: "HKCU\\…\\Run", scope: "user", enabled: true, canChange: true, disabledAt: null },
-      { id: "hkcu-run|Spotify", name: "Spotify", command: '"C:\\Users\\Alex\\AppData\\Roaming\\Spotify\\Spotify.exe" --autostart --minimized', path: "C:\\Users\\Alex\\AppData\\Roaming\\Spotify\\Spotify.exe", publisher: "Spotify Ltd", location: "HKCU\\…\\Run", scope: "user", enabled: startup.Spotify, canChange: true, disabledAt: startup.Spotify ? null : Date.now() - 86400e3 * 12 },
-      { id: "hkcu-run|Steam", name: "Steam", command: '"C:\\Program Files (x86)\\Steam\\steam.exe" -silent', path: "C:\\Program Files (x86)\\Steam\\steam.exe", publisher: "Valve Corporation", location: "HKCU\\…\\Run", scope: "user", enabled: startup.Steam, canChange: true, disabledAt: null },
-      { id: "hklm-run|SecurityHealth", name: "Windows Security notification icon", command: "%windir%\\system32\\SecurityHealthSystray.exe", path: "C:\\Windows\\system32\\SecurityHealthSystray.exe", publisher: "Microsoft Corporation", location: "HKLM\\…\\Run", scope: "machine", enabled: true, canChange: false, disabledAt: null },
-      { id: "user-folder|Teams.lnk", name: "Teams", command: "C:\\Users\\Alex\\AppData\\Roaming\\Microsoft\\Windows\\Start Menu\\Programs\\Startup\\Teams.lnk", path: "C:\\Program Files\\WindowsApps\\MSTeams\\ms-teams.exe", publisher: "Microsoft Corporation", location: "Startup folder", scope: "user", enabled: startup.Teams, canChange: true, disabledAt: null },
-    ],
+    startup_items: () => startupList.map((i) => ({ ...i })),
     set_startup_enabled: ({ id, enabled }) => {
-      const key = String(id).split("|")[1].replace(".lnk", "") as keyof typeof startup;
-      startup[key] = enabled;
+      const i = startupList.find((x) => x.id === id);
+      if (i) Object.assign(i, { enabled, disabledAt: enabled ? null : Date.now() });
+    },
+    startup_candidates: () => STARTUP_CANDIDATES,
+    startup_program: ({ path }) => {
+      const file = String(path).split("\\").pop() ?? "";
+      if (!/\.(exe|lnk|bat|cmd)$/i.test(file)) throw "Choose a program (.exe) or a shortcut to one.";
+      const known = STARTUP_CANDIDATES.find((c) => c.path.toLowerCase() === String(path).toLowerCase());
+      return known ?? { name: file.replace(/\.\w+$/, ""), path, args: "" };
+    },
+    add_startup: ({ name, path, args, everyone }) => {
+      const scope = everyone ? "hklm-run" : "hkcu-run";
+      if (startupList.some((i) => i.id === `${scope}|${name}`)) throw `A startup app called “${name}” is already there. Choose another name.`;
+      startupList.push({
+        id: `${scope}|${name}`,
+        name,
+        command: args ? `"${path}" ${args}` : `"${path}"`,
+        path,
+        publisher: "",
+        location: everyone ? "HKLM\\…\\Run" : "HKCU\\…\\Run",
+        scope: everyone ? "machine" : "user",
+        enabled: true,
+        canChange: true,
+        disabledAt: null,
+      });
+      return `${scope}|${name}`;
+    },
+    remove_startup: ({ id }) => {
+      startupList = startupList.filter((i) => i.id !== id);
     },
     services: () =>
       SERVICES.map(([name, display, status, start, group], i) => ({
@@ -523,6 +567,7 @@ export function installMockBackend() {
     "plugin:window|is_maximized": () => false,
     "plugin:event|listen": () => nextCb++,
     "plugin:event|unlisten": () => null,
+    "plugin:dialog|open": () => "C:\\Tools\\Everything\\Everything.exe",
     "plugin:dialog|save": ({ options }) => `C:\\Users\\Alex\\Documents\\${options?.defaultPath ?? "export.csv"}`,
     "plugin:opener|reveal_item_in_dir": () => null,
     "plugin:opener|open_path": () => null,

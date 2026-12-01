@@ -67,6 +67,11 @@ pub fn parse_approved(data: &[u8]) -> (bool, Option<u64>) {
 
 /// Reads the target of a shell link (.lnk) from its LinkInfo's local base path, without COM.
 pub fn lnk_target(data: &[u8]) -> Option<String> {
+    lnk_info(data).map(|(target, _)| target)
+}
+
+/// A shell link's (.lnk) target and its arguments, read without COM.
+pub fn lnk_info(data: &[u8]) -> Option<(String, String)> {
     let u32_at = |o: usize| data.get(o..o + 4).map(|b| u32::from_le_bytes(b.try_into().unwrap()));
     let u16_at = |o: usize| data.get(o..o + 2).map(|b| u16::from_le_bytes(b.try_into().unwrap()));
     if u32_at(0)? != 0x4C {
@@ -81,8 +86,10 @@ pub fn lnk_target(data: &[u8]) -> Option<String> {
         return None; // No LinkInfo.
     }
     let info = o;
+    let info_size = u32_at(info)? as usize;
     let header = u32_at(info + 4)? as usize;
     let base = u32_at(info + 16)? as usize;
+    let mut target = None;
     if header >= 0x24 {
         // A Unicode local base path.
         let uoff = u32_at(info + 28)? as usize;
@@ -96,12 +103,126 @@ pub fn lnk_target(data: &[u8]) -> Option<String> {
                 s.push(c);
                 p += 2;
             }
-            return Some(String::from_utf16_lossy(&s));
+            target = Some(String::from_utf16_lossy(&s));
         }
     }
-    let start = info + base;
-    let end = data[start..].iter().position(|&b| b == 0)? + start;
-    Some(String::from_utf8_lossy(&data[start..end]).into_owned())
+    let target = match target {
+        Some(t) => t,
+        None => {
+            let start = info + base;
+            let end = data.get(start..)?.iter().position(|&b| b == 0)? + start;
+            String::from_utf8_lossy(&data[start..end]).into_owned()
+        }
+    };
+
+    // StringData after the LinkInfo, in order: name, relative path, working
+    // directory, arguments, icon location; each a count and its characters.
+    let unicode = flags & 0x80 != 0;
+    let mut p = info + info_size;
+    let mut args = String::new();
+    for bit in [0x04u32, 0x08, 0x10, 0x20] {
+        if flags & bit == 0 {
+            continue;
+        }
+        let Some(count) = u16_at(p) else { break };
+        let count = count as usize;
+        p += 2;
+        let len = if unicode { count * 2 } else { count };
+        let Some(bytes) = data.get(p..p + len) else { break };
+        if bit == 0x20 {
+            args = if unicode {
+                String::from_utf16_lossy(&bytes.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>())
+            } else {
+                String::from_utf8_lossy(bytes).into_owned()
+            };
+        }
+        p += len;
+    }
+    Some((target, args.trim().to_string()))
+}
+
+/// A program that could start with Windows: from the Start menu, or one the user picked.
+#[derive(Serialize, Clone, Debug, Default, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Candidate {
+    pub name: String,
+    pub path: String,
+    pub args: String,
+}
+
+/// Start menu entries that aren't programs to start at sign-in.
+fn is_noise(name: &str, target: &str) -> bool {
+    let n = name.to_lowercase();
+    let file = std::path::Path::new(target).file_name().map(|f| f.to_string_lossy().to_lowercase()).unwrap_or_default();
+    ["uninstall", "deinstall", "désinstaller", "readme", "release notes", "help", "license", "website", "safe mode"].iter().any(|w| n.contains(w))
+        || file.starts_with("unins")
+        || file.starts_with("uninst")
+        || !file.ends_with(".exe")
+}
+
+/// The command a Run value holds for a program and its arguments.
+pub fn command_for(path: &str, args: &str) -> String {
+    let args = args.trim();
+    if args.is_empty() {
+        format!("\"{path}\"")
+    } else {
+        format!("\"{path}\" {args}")
+    }
+}
+
+/// Programs in the Start menu (the user's and everyone's), one per program and arguments, by name.
+pub fn candidates() -> Vec<Candidate> {
+    fn walk(dir: &std::path::Path, depth: u32, out: &mut Vec<Candidate>) {
+        let Ok(entries) = std::fs::read_dir(dir) else { return };
+        for e in entries.flatten() {
+            let p = e.path();
+            if p.is_dir() {
+                if depth < 4 && !p.ends_with("Startup") {
+                    walk(&p, depth + 1, out);
+                }
+                continue;
+            }
+            if !p.extension().is_some_and(|x| x.eq_ignore_ascii_case("lnk")) {
+                continue;
+            }
+            let Some((target, args)) = std::fs::read(&p).ok().and_then(|d| lnk_info(&d)) else { continue };
+            let name = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+            if name.is_empty() || is_noise(&name, &target) || !std::path::Path::new(&target).is_file() {
+                continue;
+            }
+            out.push(Candidate { name, path: target, args });
+        }
+    }
+    let mut out = Vec::new();
+    for var in ["APPDATA", "ProgramData"] {
+        if let Ok(base) = std::env::var(var) {
+            walk(&std::path::PathBuf::from(base).join(r"Microsoft\Windows\Start Menu\Programs"), 0, &mut out);
+        }
+    }
+    out.sort_by(|a, b| a.name.to_lowercase().cmp(&b.name.to_lowercase()));
+    let mut seen = std::collections::HashSet::new();
+    out.retain(|c| seen.insert((c.path.to_lowercase(), c.args.to_lowercase())));
+    out
+}
+
+/// A file the user picked or dropped: a shortcut is followed to its program; the name is the program's description.
+pub fn describe(path: &str) -> Result<Candidate, String> {
+    let p = std::path::Path::new(path);
+    if !p.is_file() {
+        return Err("That file doesn't exist any more.".into());
+    }
+    let stem = p.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default();
+    let ext = p.extension().map(|x| x.to_string_lossy().to_lowercase()).unwrap_or_default();
+    let (target, args, name) = if ext == "lnk" {
+        let (t, a) = std::fs::read(p).ok().and_then(|d| lnk_info(&d)).ok_or("This shortcut doesn't point to a program on this PC.")?;
+        (t, a, stem)
+    } else if ["exe", "bat", "cmd", "com"].contains(&ext.as_str()) {
+        let desc = crate::procs::version_strings(path).0;
+        (path.to_string(), String::new(), if desc.trim().is_empty() { stem } else { desc })
+    } else {
+        return Err("Choose a program (.exe) or a shortcut to one.".into());
+    };
+    Ok(Candidate { name, path: target, args })
 }
 
 #[cfg(windows)]
@@ -298,6 +419,104 @@ pub fn set_enabled(_id: &str, _enabled: bool) -> Result<(), String> {
     Err("Only on Windows".into())
 }
 
+/// Adds a program to the Run key (the user's, or everyone's), enabled; returns its id.
+#[cfg(windows)]
+pub fn add(name: &str, path: &str, args: &str, everyone: bool) -> Result<String, String> {
+    use crate::procs::wide;
+    use windows_sys::Win32::System::Registry::*;
+    let name = name.trim();
+    if name.is_empty() {
+        return Err("Give it a name.".into());
+    }
+    if path.contains('"') || !std::path::Path::new(path).is_file() {
+        return Err("That file doesn't exist any more.".into());
+    }
+    let src = &SOURCES[if everyone { 1 } else { 0 }];
+    let key = wide(src.run_key.unwrap());
+    let mut k: HKEY = std::ptr::null_mut();
+    let r = unsafe {
+        RegCreateKeyExW(win::root(src.machine), key.as_ptr(), 0, std::ptr::null(), REG_OPTION_NON_VOLATILE, KEY_QUERY_VALUE | KEY_SET_VALUE, std::ptr::null(), &mut k, std::ptr::null_mut())
+    };
+    if r != 0 {
+        return Err(if r == 5 { "Adding an app for everyone needs administrator rights.".into() } else { std::io::Error::from_raw_os_error(r as i32).to_string() });
+    }
+    let k = win::Key(k);
+    let n = wide(name);
+    let exists = unsafe { RegQueryValueExW(k.0, n.as_ptr(), std::ptr::null(), std::ptr::null_mut(), std::ptr::null_mut(), std::ptr::null_mut()) } == 0;
+    if exists {
+        return Err(format!("A startup app called “{name}” is already there. Choose another name."));
+    }
+    let data: Vec<u8> = wide(&command_for(path, args)).iter().flat_map(|c| c.to_le_bytes()).collect();
+    let r = unsafe { RegSetValueExW(k.0, n.as_ptr(), 0, REG_SZ, data.as_ptr(), data.len() as u32) };
+    if r != 0 {
+        return Err(std::io::Error::from_raw_os_error(r as i32).to_string());
+    }
+    // A flag left over from an earlier entry of the same name would start it disabled.
+    let _ = win::set_approved(src.machine, src.approved, name, true);
+    Ok(format!("{}|{}", src.id, name))
+}
+
+#[cfg(not(windows))]
+pub fn add(_name: &str, _path: &str, _args: &str, _everyone: bool) -> Result<String, String> {
+    Err("Only on Windows".into())
+}
+
+/// Removes an entry: its Run value, or its file in a Startup folder (to the Recycle Bin).
+/// The program itself stays installed.
+#[cfg(windows)]
+pub fn remove(id: &str) -> Result<(), String> {
+    use crate::procs::wide;
+    use windows_sys::Win32::System::Registry::*;
+    let (src_id, name) = id.split_once('|').ok_or("Unknown startup item")?;
+    let src = SOURCES.iter().find(|s| s.id == src_id).ok_or("Unknown startup item")?;
+    let denied = || "Changing this one needs administrator rights.".to_string();
+    if let Some(run) = src.run_key {
+        let k = win::open(win::root(src.machine), run, KEY_SET_VALUE).ok_or_else(denied)?;
+        let n = wide(name);
+        let r = unsafe { RegDeleteValueW(k.0, n.as_ptr()) };
+        if r == 5 {
+            return Err(denied());
+        } else if r != 0 && r != 2 {
+            return Err(std::io::Error::from_raw_os_error(r as i32).to_string());
+        }
+    } else {
+        if name.contains(['\\', '/']) || name.contains("..") {
+            return Err("Unknown startup item".into());
+        }
+        let file = startup_folder(src.machine).ok_or("Unknown startup item")?.join(name);
+        if file.exists() {
+            recycle(&file.to_string_lossy()).map_err(|r| if r == 5 { denied() } else { std::io::Error::from_raw_os_error(r).to_string() })?;
+        }
+    }
+    if let Some(k) = win::open(win::root(src.machine), &format!("{APPROVED}{}", src.approved), KEY_SET_VALUE) {
+        let n = wide(name);
+        unsafe { RegDeleteValueW(k.0, n.as_ptr()) };
+    }
+    Ok(())
+}
+
+#[cfg(windows)]
+fn recycle(path: &str) -> Result<(), i32> {
+    use windows_sys::Win32::UI::Shell::*;
+    // Double-null-terminated, as SHFileOperation wants.
+    let mut from: Vec<u16> = path.encode_utf16().collect();
+    from.extend([0, 0]);
+    let mut op: SHFILEOPSTRUCTW = unsafe { std::mem::zeroed() };
+    op.wFunc = FO_DELETE;
+    op.pFrom = from.as_ptr();
+    op.fFlags = (FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT | FOF_NOERRORUI) as u16;
+    match unsafe { SHFileOperationW(&mut op) } {
+        0 if op.fAnyOperationsAborted == 0 => Ok(()),
+        0 => Err(1223),
+        r => Err(r),
+    }
+}
+
+#[cfg(not(windows))]
+pub fn remove(_id: &str) -> Result<(), String> {
+    Err("Only on Windows".into())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -336,6 +555,53 @@ mod tests {
         d.extend_from_slice(&info);
         assert_eq!(lnk_target(&d).as_deref(), Some(r"C:\Tools\tool.exe"));
         assert_eq!(lnk_target(b"nope"), None);
+
+        // The same with Unicode string data: a name, then the arguments.
+        d[0x14] = 0x02 | 0x04 | 0x20 | 0x80;
+        for s in ["Tool", "--min --tray"] {
+            let w: Vec<u16> = s.encode_utf16().collect();
+            d.extend_from_slice(&(w.len() as u16).to_le_bytes());
+            d.extend(w.iter().flat_map(|c| c.to_le_bytes()));
+        }
+        assert_eq!(lnk_info(&d), Some((r"C:\Tools\tool.exe".into(), "--min --tray".into())));
+    }
+
+    #[test]
+    fn commands_and_noise() {
+        assert_eq!(command_for(r"C:\A b\a.exe", ""), r#""C:\A b\a.exe""#);
+        assert_eq!(command_for(r"C:\A b\a.exe", " --min "), r#""C:\A b\a.exe" --min"#);
+        assert!(is_noise("Uninstall Foo", r"C:\Foo\foo.exe"));
+        assert!(is_noise("Foo", r"C:\Foo\unins000.exe"));
+        assert!(is_noise("Foo manual", r"C:\Foo\manual.pdf"));
+        assert!(!is_noise("Foo", r"C:\Foo\foo.exe"));
+    }
+
+    #[test]
+    fn finds_start_menu_programs() {
+        let all = candidates();
+        for c in &all {
+            assert!(c.path.to_lowercase().ends_with(".exe"), "{c:?}");
+            assert!(!c.name.is_empty());
+        }
+        if let Some(c) = all.first() {
+            assert_eq!(describe(&c.path).unwrap().path, c.path);
+        }
+        assert!(describe(r"C:\nope\nothing.exe").is_err());
+    }
+
+    /// Adds a test entry for this user and removes it again (it touches the real Run key).
+    #[test]
+    #[ignore]
+    fn adds_and_removes() {
+        let exe = std::env::current_exe().unwrap().to_string_lossy().into_owned();
+        let name = "Tasq Studio test entry";
+        let id = add(name, &exe, "--test", false).unwrap();
+        assert!(add(name, &exe, "", false).is_err(), "a second one of the same name");
+        let item = list(false).into_iter().find(|i| i.id == id).expect("listed");
+        assert!(item.enabled);
+        assert_eq!(item.command, format!("\"{exe}\" --test"));
+        remove(&id).unwrap();
+        assert!(list(false).iter().all(|i| i.id != id));
     }
 
     #[test]

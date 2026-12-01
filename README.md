@@ -28,7 +28,8 @@ protected your PC": choose **More info › Run anyway**.
   threads, handles, memory breakdown, bytes read and written, and its network connections.
 - **Performance graphs** for CPU (overall or per logical processor), memory (with its composition), every
   physical disk, every network adapter and every GPU engine, over 1 minute, 5 minutes or an hour.
-- **Startup apps** (enable or disable, as Windows does it), **services** (start, stop, restart),
+- **Startup apps**: add one from your installed apps or by dropping a program on the page, enable or
+  disable it as Windows does, or remove it. **Services** (start, stop, restart),
   **users** and **app history** (CPU time, disk, network and GPU per program, kept across runs).
 - **Alerts** when a process hogs the CPU or memory, or the system runs short: in the window, or as a Windows
   notification while Tasq Studio waits in the notification area.

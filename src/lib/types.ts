@@ -188,6 +188,13 @@ export interface StartupItem {
   disabledAt: number | null;
 }
 
+/** A program that could start with Windows: from the Start menu, or picked by the user. */
+export interface StartupCandidate {
+  name: string;
+  path: string;
+  args: string;
+}
+
 export interface Service {
   name: string;
   display: string;

@@ -1,12 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { invoke } from "@tauri-apps/api/core";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import { openUrl, revealItemInDir } from "@tauri-apps/plugin-opener";
-import { CircleCheck, CircleSlash, Copy, FolderOpen, Globe, RefreshCw, ShieldCheck } from "lucide-react";
+import { CircleCheck, CircleSlash, Copy, FolderOpen, Globe, Plus, RefreshCw, ShieldCheck, Trash2 } from "lucide-react";
 import { errorText } from "../lib/api";
 import * as f from "../lib/format";
 import { t } from "../lib/i18n";
 import { toast } from "../lib/toast";
-import type { StartupItem } from "../lib/types";
+import type { StartupCandidate, StartupItem } from "../lib/types";
+import { tx } from "../lib/tx";
+import { AddStartupDialog } from "../components/AddStartupDialog";
+import { Modal } from "../components/Modal";
 import { DataTable, type DCol } from "../components/DataTable";
 import { ProcIcon } from "../components/ProcIcon";
 import { copyText } from "../components/PropertiesPanel";
@@ -14,11 +18,17 @@ import { SearchBox } from "../components/SearchBox";
 import { Button } from "../components/ui/Button";
 import type { MenuRequest } from "../components/ui/Menu";
 
-export function StartupPage({ openMenu }: { openMenu: (m: MenuRequest) => void }) {
+export function StartupPage({ openMenu, elevated }: { openMenu: (m: MenuRequest) => void; elevated: boolean }) {
   const [items, setItems] = useState<StartupItem[] | null>(null);
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string | null>(null);
   const [sort, setSort] = useState({ key: "name", desc: false });
+  /** The Add dialog, maybe with a program already chosen (dropped on the page). */
+  const [adding, setAdding] = useState<{ initial: StartupCandidate | null } | null>(null);
+  const [removing, setRemoving] = useState<StartupItem | null>(null);
+  const [dropping, setDropping] = useState(false);
+  const dialogOpen = useRef(false);
+  dialogOpen.current = !!adding || !!removing;
 
   const load = useCallback(() => {
     invoke<StartupItem[]>("startup_items")
@@ -29,6 +39,36 @@ export function StartupPage({ openMenu }: { openMenu: (m: MenuRequest) => void }
       });
   }, []);
   useEffect(load, [load]);
+
+  // Drop a program or shortcut anywhere on the page to add it.
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let gone = false;
+    try {
+      getCurrentWebview()
+        .onDragDropEvent((e) => {
+          if (dialogOpen.current) return;
+          const p = e.payload;
+          if (p.type === "enter") setDropping(p.paths.length > 0);
+          else if (p.type === "leave") setDropping(false);
+          else if (p.type === "drop") {
+            setDropping(false);
+            if (!p.paths.length) return;
+            invoke<StartupCandidate>("startup_program", { path: p.paths[0] })
+              .then((c) => setAdding({ initial: c }))
+              .catch((err) => toast({ kind: "error", title: t("Couldn't add that"), description: errorText(err) }));
+          }
+        })
+        .then((un) => (gone ? un() : (stop = un)))
+        .catch(() => {});
+    } catch {
+      // Not inside Tauri (the browser preview).
+    }
+    return () => {
+      gone = true;
+      stop?.();
+    };
+  }, []);
 
   const shown = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -95,6 +135,18 @@ export function StartupPage({ openMenu }: { openMenu: (m: MenuRequest) => void }
     },
   ];
 
+  async function remove(i: StartupItem) {
+    try {
+      await invoke("remove_startup", { id: i.id });
+      toast({ kind: "success", title: t("{0} removed from startup", i.name), description: t("It stays installed; it just won't start when you sign in.") });
+      setSelected(null);
+      load();
+    } catch (e) {
+      toast({ kind: "error", title: t("Couldn't change {0}", i.name), description: errorText(e) });
+    }
+    setRemoving(null);
+  }
+
   const menu = (i: StartupItem, x: number, y: number) =>
     openMenu({
       x,
@@ -105,6 +157,8 @@ export function StartupPage({ openMenu }: { openMenu: (m: MenuRequest) => void }
         { label: t("Open file location"), icon: FolderOpen, disabled: !i.path, onSelect: () => void revealItemInDir(i.path).catch(() => {}) },
         { label: t("Copy command"), icon: Copy, onSelect: () => copyText(i.command, t("command")) },
         { label: t("Search online"), icon: Globe, onSelect: () => void openUrl(`https://www.bing.com/search?q=${encodeURIComponent(i.name)}`).catch(() => {}) },
+        { type: "separator" },
+        { label: t("Remove from startup…"), icon: Trash2, disabled: !i.canChange, onSelect: () => setRemoving(i) },
       ],
     });
 
@@ -119,13 +173,15 @@ export function StartupPage({ openMenu }: { openMenu: (m: MenuRequest) => void }
             {t("Refresh")}
           </Button>
           <Button
-            appearance={item?.enabled ? "default" : "primary"}
             iconBefore={item?.enabled ? CircleSlash : CircleCheck}
             disabled={!item || !item.canChange}
             tooltip={item && !item.canChange ? t("Changing apps that start for every user needs administrator rights") : undefined}
             onClick={() => item && toggle(item)}
           >
             {item?.enabled === false ? t("Enable") : t("Disable")}
+          </Button>
+          <Button appearance="primary" iconBefore={Plus} tooltip={t("Choose an app, or drop a program or shortcut on this page")} onClick={() => setAdding({ initial: null })}>
+            {t("Add app")}
           </Button>
         </div>
       </div>
@@ -142,9 +198,67 @@ export function StartupPage({ openMenu }: { openMenu: (m: MenuRequest) => void }
           sort={sort}
           onSort={setSort}
           dim={(i) => !i.enabled}
-          empty={items === null ? t("Loading…") : query ? t("Nothing matches “{0}”", query) : t("No apps start with Windows.")}
+          empty={
+            items === null ? (
+              t("Loading…")
+            ) : query ? (
+              t("Nothing matches “{0}”", query)
+            ) : (
+              <div className="table-empty-add">
+                <span>{t("No apps start with Windows.")}</span>
+                <Button appearance="primary" iconBefore={Plus} onClick={() => setAdding({ initial: null })}>
+                  {t("Add app")}
+                </Button>
+              </div>
+            )
+          }
         />
       </div>
+      {dropping && (
+        <div className="drop-zone" aria-hidden="true">
+          <Plus size={28} />
+          {t("Drop to add it to startup")}
+          <span>{t("A program (.exe) or a shortcut to one")}</span>
+        </div>
+      )}
+      {adding && (
+        <AddStartupDialog
+          existing={items ?? []}
+          elevated={elevated}
+          initial={adding.initial}
+          onClose={() => setAdding(null)}
+          onAdded={(id, name) => {
+            setAdding(null);
+            setQuery("");
+            setSelected(id);
+            toast({ kind: "success", title: t("{0} will start with Windows", name), description: t("From your next sign-in.") });
+            load();
+          }}
+        />
+      )}
+      {removing && (
+        <Modal
+          title={t("Remove {0} from startup?", removing.name)}
+          role="alertdialog"
+          onClose={() => setRemoving(null)}
+          footer={
+            <>
+              <Button appearance="subtle" onClick={() => setRemoving(null)}>
+                {t("Cancel")}
+              </Button>
+              <Button appearance="danger" iconBefore={Trash2} onClick={() => void remove(removing)}>
+                {t("Remove")}
+              </Button>
+            </>
+          }
+        >
+          <p className="dialog-text">
+            {tx("{0} stays installed; it just won't start when you sign in. You can add it again any time.", <b>{removing.name}</b>)}{" "}
+            {removing.location.startsWith("Startup folder") ? t("Its shortcut goes to the Recycle Bin.") : t("To keep the entry but stop it starting, disable it instead.")}
+          </p>
+          <p className="path-text dialog-path">{removing.command}</p>
+        </Modal>
+      )}
       <div className="statusbar">
         <span>{t("{0} of {1} enabled", enabledCount, items?.length ?? 0)}</span>
         {item && !item.canChange && (

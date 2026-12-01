@@ -271,7 +271,7 @@ export default function App() {
           ) : page === "performance" ? (
             <PerformancePage prefs={prefs} setPrefs={setPrefs} />
           ) : page === "startup" ? (
-            <StartupPage openMenu={setMenu} />
+            <StartupPage openMenu={setMenu} elevated={!!store.machine?.elevated} />
           ) : page === "services" ? (
             <ServicesPage openMenu={setMenu} onGoToProcess={goToProcess} visible={visible} />
           ) : page === "users" ? (

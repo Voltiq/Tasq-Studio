@@ -429,6 +429,8 @@ body {
 .ptable-td {
   display: flex;
   align-items: center;
+  /* Room between a program's icon and its name. */
+  gap: var(--space-100);
   min-width: 0;
   padding: 0 10px;
   font-size: var(--font-size-small);
@@ -442,7 +444,7 @@ body {
 }
 
 .ptable-td.is-name {
-  gap: 6px;
+  gap: var(--space-100);
   padding-right: 10px;
 }
 
@@ -942,7 +944,7 @@ body {
 .props-children .link-button {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--space-100);
 }
 
 .affinity-grid {
@@ -1250,6 +1252,7 @@ body {
 /* ----- List pages (startup apps, services, users, history) ----- */
 
 .list-page {
+  position: relative;
   flex: 1;
 }
 
@@ -1449,4 +1452,165 @@ body {
   display: flex;
   align-items: center;
   gap: var(--space-100);
+}
+
+/* ----- Add a startup app ----- */
+
+.search-input {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.search-input svg {
+  position: absolute;
+  left: var(--space-150);
+  color: var(--text-subtlest);
+  pointer-events: none;
+}
+
+.search-input .text-input {
+  padding-left: 2.1rem;
+}
+
+.app-pick {
+  display: flex;
+  flex-direction: column;
+  height: 18rem;
+  margin-top: calc(-1 * var(--space-100));
+  padding: var(--space-050);
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+  box-shadow: var(--inset-lo);
+}
+
+.app-pick-row {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-100);
+  height: 2rem;
+  padding: 0 var(--space-100);
+  border: 0;
+  border-radius: var(--r-sm, 4px);
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: var(--font-size-small);
+  text-align: left;
+  cursor: pointer;
+}
+
+.app-pick-row .cell-text {
+  flex: 1;
+  white-space: nowrap;
+}
+
+.app-pick-row:hover,
+.app-pick-row:focus-visible {
+  background: var(--wash-2);
+  outline: none;
+}
+
+.app-pick-row:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+.app-pick-row.is-on .cell-text {
+  color: var(--text-subtle);
+}
+
+.app-pick-empty {
+  margin: auto;
+  color: var(--text-subtlest);
+  font-size: var(--font-size-small);
+}
+
+.dialog-hint {
+  margin: 0;
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+}
+
+.app-chosen {
+  display: flex;
+  align-items: center;
+  gap: var(--space-150);
+  padding: var(--space-150);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface-2);
+}
+
+.app-chosen .proc-icon {
+  width: 32px;
+  height: 32px;
+}
+
+.app-chosen-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.app-chosen-text .path-text {
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+  font-weight: normal;
+  overflow-wrap: anywhere;
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-050);
+}
+
+.field-label {
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+  font-weight: var(--font-weight-medium);
+}
+
+.field-help {
+  color: var(--text-subtlest);
+  font-size: var(--font-size-small);
+}
+
+.check-row.is-disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.drop-zone {
+  position: absolute;
+  inset: var(--space-100);
+  z-index: 5;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: var(--space-100);
+  border: 2px dashed var(--accent);
+  border-radius: var(--r-lg, 12px);
+  background: color-mix(in oklab, var(--surface-1, var(--surface)) 88%, var(--accent));
+  color: var(--accent-text);
+  font-weight: var(--font-weight-semibold);
+  pointer-events: none;
+}
+
+.drop-zone span {
+  color: var(--text-subtle);
+  font-size: var(--font-size-small);
+  font-weight: normal;
+}
+
+.table-empty-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-150);
+  pointer-events: auto;
 }

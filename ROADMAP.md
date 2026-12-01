@@ -127,6 +127,13 @@ under 0.3 % of one core at the default 1 s refresh.
 Most of the memory is WebView2's own (its GPU process alone holds 129 MB); the app's own share is the Rust
 process and the renderer. Hidden in the notification area, the interface gets no process list at all.
 
+## v1.1 — Adding startup apps
+- [x] Add app on the Startup apps page: installed apps from the Start menu (target and arguments read from
+      each shortcut), or any program or shortcut; name, options, just me or everyone
+- [x] Drop a program or shortcut on the page to add it
+- [x] Remove an entry (Run value, or the Startup folder file to the Recycle Bin)
+- [x] More space between icons and names
+
 ## Later
 - [ ] Handles and modules (DLLs) per process
 - [ ] Per-thread view with stacks

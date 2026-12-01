@@ -48,6 +48,9 @@ describe("translation", () => {
     // Numbers and quoted names are placeholders.
     expect(te("The service didn't stop within 15 seconds.")).toBe("Der Dienst wurde nicht innerhalb von 15 Sekunden beendet.");
     expect(te("Windows can't find “notepadd”.")).toBe("Windows kann “notepadd” nicht finden.");
+    expect(te("A startup app called “My Tool 2” is already there. Choose another name.")).toBe(
+      "Eine Autostart-App namens “My Tool 2” gibt es bereits. Wählen Sie einen anderen Namen.",
+    );
     expect(te("Something the table does not know")).toBe("Something the table does not know");
     setLanguage("fr");
     expect(te("Cancelled.")).toBe("Annulé.");

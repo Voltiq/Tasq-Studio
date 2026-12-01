@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.1.0 — 2026-12-01
+
+Adding a program to startup now takes a click.
+
+### Added
+- **Add app** on the Startup apps page: pick from the apps installed in your Start menu (search as you
+  type), or browse for any program or shortcut. Check its name, add options such as `--minimized` if you
+  like, and choose whether it starts just for you or for everyone on the PC (as administrator).
+- **Drop a program or shortcut** on the Startup apps page to add it.
+- **Remove from startup** in an entry's menu: the program stays installed; a shortcut in a Startup folder goes
+  to the Recycle Bin. Disabling an entry instead keeps it, as before.
+
+### Changed
+- More room between a program's icon and its name, in every list.
+
 ## 1.0.0 — 2026-11-30
 
 Tasq Studio is open source under the MIT license, with a Windows installer and updates.

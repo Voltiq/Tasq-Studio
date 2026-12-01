@@ -182,6 +182,28 @@ async fn set_startup_enabled(id: String, enabled: bool) -> Result<(), String> {
     startup::set_enabled(&id, enabled)
 }
 
+/// Programs in the Start menu, to offer when adding a startup app.
+#[tauri::command]
+async fn startup_candidates() -> Vec<startup::Candidate> {
+    startup::candidates()
+}
+
+/// A program or shortcut the user picked or dropped.
+#[tauri::command]
+async fn startup_program(path: String) -> Result<startup::Candidate, String> {
+    startup::describe(&path)
+}
+
+#[tauri::command]
+async fn add_startup(name: String, path: String, args: String, everyone: bool) -> Result<String, String> {
+    startup::add(&name, &path, &args, everyone)
+}
+
+#[tauri::command]
+async fn remove_startup(id: String) -> Result<(), String> {
+    startup::remove(&id)
+}
+
 #[tauri::command]
 async fn services() -> Result<Vec<services::Service>, String> {
     services::list()
@@ -470,6 +492,10 @@ pub fn run() {
             connections,
             startup_items,
             set_startup_enabled,
+            startup_candidates,
+            startup_program,
+            add_startup,
+            remove_startup,
             services,
             service_action,
             user_sessions,
