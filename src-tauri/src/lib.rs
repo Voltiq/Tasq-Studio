@@ -246,6 +246,12 @@ async fn process_handles(pid: u32) -> Result<inspect::Handles, String> {
     inspect::handles(pid)
 }
 
+/// Closes one handle inside a process, once it has checked the handle still points where the list said.
+#[tauri::command]
+async fn close_handle(pid: u32, started: u64, value: u64, kind: String, name: String) -> Result<(), String> {
+    inspect::close_handle(pid, started, value, &kind, &name)
+}
+
 /// Bumped by each search and by Stop; a search runs while the number is still its own.
 static FIND_GENERATION: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
 
@@ -520,6 +526,7 @@ pub fn run() {
             process_extra,
             process_modules,
             process_handles,
+            close_handle,
             find_in_processes,
             cancel_find,
             end_process,

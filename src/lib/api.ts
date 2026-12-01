@@ -27,6 +27,9 @@ export const sampleNow = () => invoke<void>("sample_now");
 export const processExtra = (pid: number) => invoke<{ commandLine: string | null }>("process_extra", { pid });
 export const processModules = (pid: number) => invoke<ModuleInfo[]>("process_modules", { pid });
 export const processHandles = (pid: number) => invoke<HandleList>("process_handles", { pid });
+/** Closes one handle inside a process, if it still is the `kind` pointing to `name` the list showed. */
+export const closeHandle = (pid: number, started: number, value: number, kind: string, name: string) =>
+  invoke<void>("close_handle", { pid, started, value, kind, name });
 /** Searches every process for a file, folder, key or DLL; `onEvent` hears progress and results. */
 export function findInProcesses(query: string, onEvent: (e: FindEvent) => void) {
   const ch = new Channel<FindEvent>();

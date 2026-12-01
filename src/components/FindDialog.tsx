@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CircleX, Copy, Search, ShieldCheck, SquareArrowOutUpRight } from "lucide-react";
+import { CircleX, Copy, Search, ShieldCheck, SquareArrowOutUpRight, Unlink } from "lucide-react";
 import * as api from "../lib/api";
 import * as f from "../lib/format";
 import { t } from "../lib/i18n";
@@ -7,6 +7,7 @@ import { displayName } from "../lib/processes";
 import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
 import type { FindHit } from "../lib/types";
+import { CloseHandleDialog, type CloseHandleRequest } from "./CloseHandleDialog";
 import { Modal } from "./Modal";
 import { ProcIcon } from "./ProcIcon";
 import { copyText } from "./PropertiesPanel";
@@ -52,6 +53,7 @@ export function FindDialog({ onClose, onShow, onEnd }: { onClose: () => void; on
   const [summary, setSummary] = useState<Summary | null>(last.summary);
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [searched, setSearched] = useState(last.summary ? last.query : "");
+  const [closing, setClosing] = useState<(CloseHandleRequest & { hit: FindHit }) | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const running = progress != null;
   const runningRef = useRef(false);
@@ -218,6 +220,14 @@ export function FindDialog({ onClose, onShow, onEnd }: { onClose: () => void; on
                       </div>
                       <span className="inside-row-actions">
                         <IconButton icon={Copy} label={x.kind === "Key" ? t("Copy name") : t("Copy path")} spacing="compact" onClick={() => copyText(x.name, x.kind === "Key" ? t("name") : t("path"))} />
+                        {p && !p.critical && x.handle != null && (
+                          <IconButton
+                            icon={Unlink}
+                            label={t("Close handle…")}
+                            spacing="compact"
+                            onClick={() => setClosing({ hit: x, pid: x.pid, started: x.started, app: displayName(p), value: x.handle!, kind: x.kind, name: x.name })}
+                          />
+                        )}
                       </span>
                     </li>
                   ))}
@@ -226,6 +236,16 @@ export function FindDialog({ onClose, onShow, onEnd }: { onClose: () => void; on
             );
           })}
         </div>
+      )}
+      {closing && (
+        <CloseHandleDialog
+          request={closing}
+          onClose={() => setClosing(null)}
+          onDone={(closed) => {
+            if (closed) setHits((all) => all.filter((x) => x !== closing.hit));
+            setClosing(null);
+          }}
+        />
       )}
     </Modal>
   );

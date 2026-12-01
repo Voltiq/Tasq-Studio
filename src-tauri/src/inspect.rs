@@ -49,6 +49,12 @@ const NEED_ADMIN: &str = "Restart Tasq Studio as administrator to look inside th
 const PROTECTED: &str = "Windows protects this process: no app can look inside it.";
 const ENDED: &str = "The process has already ended.";
 const KERNEL: &str = "This is part of the Windows kernel; it has no modules of its own.";
+const WINDOWS_NEEDS: &str = "Windows needs this process; closing its handles could stop Windows.";
+const NOT_OWN: &str = "Tasq Studio doesn't close its own handles.";
+const NO_NAME: &str = "Tasq Studio closes only handles it can name, so it can check what it is closing.";
+const GONE: &str = "The handle is already closed.";
+const CHANGED: &str = "The handle now points to something else. Read the list again.";
+const NOT_CLOSABLE: &str = "The app has marked this handle as one that must not be closed.";
 const NO_MODULES: &str = "Windows lists no modules for this process: it runs without a program file.";
 
 /// `\\?\C:\x` → `C:\x`, `\\?\UNC\srv\share` → `\\srv\share`, `\Device\NamedPipe\x` → `\\.\pipe\x`.
@@ -362,6 +368,69 @@ mod win {
         modules_of(pid, true)
     }
 
+    /// The handle table of an open process.
+    fn table(h: HANDLE) -> Option<Vec<PROCESS_HANDLE_TABLE_ENTRY_INFO>> {
+        let buf = query(|p, l, r| unsafe { NtQueryInformationProcess(h as isize, PROCESS_HANDLE_INFORMATION, p, l, r) }, 64 * 1024)?;
+        let count = buf[0] as usize;
+        let entries = unsafe {
+            std::slice::from_raw_parts(buf.as_ptr().add(2) as *const PROCESS_HANDLE_TABLE_ENTRY_INFO, count.min((buf.len() - 2) * 8 / 40))
+        };
+        Some(entries.to_vec())
+    }
+
+    /// Closes handle `value` inside `pid`, the process that started at
+    /// `started`, but only while it still is a `kind` pointing to `name`:
+    /// once closed, a value can be handed out again for something else.
+    pub fn close_handle(pid: u32, started: u64, value: u64, kind: &str, name: &str) -> Result<(), String> {
+        use windows_sys::Win32::Foundation::DUPLICATE_CLOSE_SOURCE;
+        use windows_sys::Win32::System::Threading::IsProcessCritical;
+        // OBJ_PROTECT_CLOSE: the app asked Windows to refuse closing it.
+        const PROTECT_CLOSE: u32 = 0x1;
+        if pid == 0 || pid == 4 {
+            return Err(WINDOWS_NEEDS.into());
+        }
+        if pid == std::process::id() {
+            return Err(NOT_OWN.into());
+        }
+        if name.is_empty() {
+            return Err(NO_NAME.into());
+        }
+        let h = crate::actions::open_checked(pid, started, PROCESS_QUERY_INFORMATION | PROCESS_DUP_HANDLE)?;
+        let mut critical = 0i32;
+        if unsafe { IsProcessCritical(h.0, &mut critical) } != 0 && critical != 0 {
+            return Err(WINDOWS_NEEDS.into());
+        }
+        let entries = table(h.0).ok_or_else(|| if crate::system::is_elevated() { PROTECTED.to_string() } else { NEED_ADMIN.to_string() })?;
+        let entry = entries.iter().find(|e| e.HandleValue as u64 == value).ok_or(GONE)?;
+        if type_names().get(&entry.ObjectTypeIndex).map(String::as_str) != Some(kind) {
+            return Err(CHANGED.into());
+        }
+        if entry.HandleAttributes & PROTECT_CLOSE != 0 {
+            return Err(NOT_CLOSABLE.into());
+        }
+        let me = unsafe { GetCurrentProcess() };
+        let mut dup: HANDLE = std::ptr::null_mut();
+        if unsafe { DuplicateHandle(h.0, value as HANDLE, me, &mut dup, 0, 0, DUPLICATE_SAME_ACCESS) } == 0 {
+            return Err(GONE.into());
+        }
+        let now = match kind {
+            // Takes the handle and closes it.
+            "File" => name_files(vec![(0, dup as usize)]).remove(&0).unwrap_or_default(),
+            _ => {
+                let n = if kind == "Key" { pretty_key(&object_name(dup), user_sid()) } else { object_name(dup) };
+                unsafe { CloseHandle(dup) };
+                n
+            }
+        };
+        if now != name {
+            return Err(CHANGED.into());
+        }
+        if unsafe { DuplicateHandle(h.0, value as HANDLE, std::ptr::null_mut(), std::ptr::null_mut(), 0, 0, DUPLICATE_CLOSE_SOURCE) } == 0 {
+            return Err(std::io::Error::last_os_error().to_string());
+        }
+        Ok(())
+    }
+
     pub fn handles(pid: u32) -> Result<Handles, String> {
         handles_of(pid, None)
     }
@@ -375,18 +444,13 @@ mod win {
             Some(h) => (h, true),
             None => (open(pid, PROCESS_QUERY_INFORMATION).ok_or_else(open_error)?, false),
         };
-        let buf = query(|p, l, r| unsafe { NtQueryInformationProcess(h.0 as isize, PROCESS_HANDLE_INFORMATION, p, l, r) }, 64 * 1024)
-            .ok_or_else(|| if crate::system::is_elevated() { PROTECTED.to_string() } else { NEED_ADMIN.to_string() })?;
-        let count = buf[0] as usize;
-        let entries = unsafe {
-            std::slice::from_raw_parts(buf.as_ptr().add(2) as *const PROCESS_HANDLE_TABLE_ENTRY_INFO, count.min((buf.len() - 2) * 8 / 40))
-        };
+        let entries = table(h.0).ok_or_else(|| if crate::system::is_elevated() { PROTECTED.to_string() } else { NEED_ADMIN.to_string() })?;
         let types = type_names();
         let sid = user_sid();
         let me = unsafe { GetCurrentProcess() };
         let mut list = Vec::with_capacity(entries.len());
         let mut files = Vec::new();
-        for e in entries {
+        for e in &entries {
             let kind = types.get(&e.ObjectTypeIndex).cloned().unwrap_or_else(|| format!("Type {}", e.ObjectTypeIndex));
             if only.is_some_and(|o| !o.contains(&kind.as_str())) {
                 continue;
@@ -423,7 +487,7 @@ mod win {
 }
 
 #[cfg(windows)]
-pub use win::{handles, handles_of, modules, modules_of};
+pub use win::{close_handle, handles, handles_of, modules, modules_of};
 
 #[cfg(not(windows))]
 pub fn modules(_pid: u32) -> Result<Vec<Module>, String> {
@@ -438,6 +502,11 @@ pub fn handles(_pid: u32) -> Result<Handles, String> {
 #[cfg(not(windows))]
 pub fn modules_of(_pid: u32, _with_versions: bool) -> Result<Vec<Module>, String> {
     Err(NO_MODULES.into())
+}
+
+#[cfg(not(windows))]
+pub fn close_handle(_pid: u32, _started: u64, _value: u64, _kind: &str, _name: &str) -> Result<(), String> {
+    Err(NEED_ADMIN.into())
 }
 
 #[cfg(not(windows))]
@@ -665,6 +734,59 @@ mod tests {
         let _ = std::fs::remove_file(&path);
         assert!(hits.iter().any(|(k, n, h)| k == "File" && n.to_lowercase().ends_with(&name.to_lowercase()) && h.is_some()), "{hits:?}");
         assert!(dll.iter().any(|(k, _, h)| k == "DLL" && h.is_none()));
+    }
+
+    /// Closing a file a child holds frees the file, and only the right handle is closed.
+    #[cfg(windows)]
+    #[test]
+    fn closes_a_handle_a_child_holds() {
+        let path = std::env::temp_dir().join(format!("tasq-close-{}.txt", std::process::id()));
+        std::fs::write(&path, "x").unwrap();
+        let script = format!("$f=[IO.File]::Open('{}','Open','Read','None'); Start-Sleep 20", path.display());
+        let mut child = std::process::Command::new("powershell").args(["-NoProfile", "-Command", &script]).spawn().unwrap();
+        let file = path.file_name().unwrap().to_string_lossy().to_lowercase();
+        let mut held = None;
+        for _ in 0..40 {
+            std::thread::sleep(std::time::Duration::from_millis(250));
+            if let Ok(h) = handles_of(child.id(), Some(&["File"])) {
+                if let Some(x) = h.list.into_iter().find(|x| x.name.to_lowercase().ends_with(&file)) {
+                    held = Some(x);
+                    break;
+                }
+            }
+        }
+        let pid = child.id();
+        let result = (|| {
+            let h = held.ok_or("the child never opened the file")?;
+            // Shared with nobody: while it is held, the file can't be read or deleted.
+            if std::fs::read(&path).is_ok() {
+                return Err("the file was readable while held".to_string());
+            }
+            let wrong = close_handle(pid, 0, h.value, "File", r"C:\somewhere\else.txt");
+            if wrong.as_ref().err().map(String::as_str) != Some(CHANGED) {
+                return Err(format!("a different name was not refused: {wrong:?}"));
+            }
+            if close_handle(pid, 0, h.value, "Key", &h.name).is_ok() {
+                return Err("a different type was not refused".into());
+            }
+            if close_handle(pid, 1, h.value, "File", &h.name).is_ok() {
+                return Err("a wrong start time was not refused".into());
+            }
+            close_handle(pid, 0, h.value, "File", &h.name)?;
+            std::fs::read(&path).map_err(|e| format!("still held after closing: {e}"))?;
+            let again = close_handle(pid, 0, h.value, "File", &h.name);
+            if again.as_ref().err().map(String::as_str) != Some(GONE) {
+                return Err(format!("closing twice: {again:?}"));
+            }
+            Ok(())
+        })();
+        let _ = child.kill();
+        let _ = child.wait();
+        let _ = std::fs::remove_file(&path);
+        result.unwrap();
+        assert_eq!(close_handle(4, 0, 4, "File", "x").unwrap_err(), WINDOWS_NEEDS);
+        assert_eq!(close_handle(std::process::id(), 0, 4, "File", "x").unwrap_err(), NOT_OWN);
+        assert_eq!(close_handle(pid, 0, 4, "File", "").unwrap_err(), NO_NAME);
     }
 
     /// Every running process, timed: nothing may hang. `cargo test --release survey -- --ignored --nocapture`

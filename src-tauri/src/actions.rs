@@ -19,7 +19,7 @@ fn last_error() -> String {
 
 /// Opens `pid` for `access`, after checking it's still the process that started at `started` (ms).
 #[cfg(windows)]
-fn open_checked(pid: u32, started: u64, access: u32) -> Result<Handle, String> {
+pub(crate) fn open_checked(pid: u32, started: u64, access: u32) -> Result<Handle, String> {
     use windows_sys::Win32::Foundation::FILETIME;
     use windows_sys::Win32::System::Threading::{GetProcessTimes, PROCESS_QUERY_LIMITED_INFORMATION};
     let h = open(pid, access | PROCESS_QUERY_LIMITED_INFORMATION).ok_or_else(|| {

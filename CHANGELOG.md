@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.5.0 — 2026-12-01
+
+Free a locked file without ending the app.
+
+### Added
+- **Close handle**: on the Handles tab, or next to a file or key in Find in processes, close the one handle
+  that keeps a file locked. A warning comes first, with Cancel as the default, because the app isn't told
+  and may show an error, lose unsaved work or stop working.
+- Before closing, Tasq Studio checks that the process is still the same one and that the handle still
+  points to the same file or key; if not, it closes nothing and says why. Windows' own processes, unnamed
+  handles and handles the app protected against closing are never closed.
+
+### Fixed
+- A dialog opened from another dialog is drawn on top of it, not inside it, and Escape closes only that one.
+
 ## 1.4.0 — 2026-12-01
 
 Find out which app is holding a file.

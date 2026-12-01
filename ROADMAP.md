@@ -164,8 +164,20 @@ blocked pipes) takes 0.4 s, Explorer (7,500 handles) 0.17 s.
 **Measured (v1.4 release build, not elevated, ~300 processes, 123 readable):** a whole search takes
 0.9 s, whether it finds 130 results (`kernel32.dll`) or 1,756 (`hklm\software\microsoft`).
 
+## v1.5 — Close a handle
+- [x] Close one file, key or other named handle from the Handles tab or the Find results
+      (`DuplicateHandle` with `DUPLICATE_CLOSE_SOURCE`)
+- [x] A warning first, Cancel focused: the app isn't told and may fail the next time it uses the handle
+- [x] Closes only what the list showed: same process (PID and start time), and the handle still has the
+      same type and name; otherwise nothing is closed and the reason is given
+- [x] Never closes handles of Windows' critical processes, of Tasq Studio itself, unnamed handles or
+      handles protected against closing
+
+**Tested:** a child process opens a file with no sharing; reading it fails. A wrong name, type or start
+time is refused, the right one closes it, the file can then be read, and a second close says it is
+already closed.
+
 ## Later
-- [ ] Close a handle, with a clear warning
 - [ ] Module signatures: verified publisher from the file's Authenticode signature
 - [ ] Per-thread view with stacks
 - [ ] Remote machine monitoring

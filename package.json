@@ -1,7 +1,7 @@
 {
   "name": "tasq-studio",
   "private": true,
-  "version": "1.4.0",
+  "version": "1.5.0",
   "description": "See what your PC is doing, and take charge of it: a fast task manager and system monitor for Windows.",
   "license": "MIT",
   "repository": "github:Voltiq/Tasq-Studio",

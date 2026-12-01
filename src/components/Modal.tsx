@@ -1,8 +1,12 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 import { t } from "../lib/i18n";
 import { cx } from "../lib/utils";
 import { IconButton } from "./ui/Button";
+
+/** Open dialogs, innermost last: only that one hears the keyboard. */
+const open: object[] = [];
 
 /**
  * A dialog in the Graphiq look. Escape or a click on the dimmed page closes
@@ -40,7 +44,10 @@ export function Modal({
     const el = ref.current;
     const first = initialFocus?.current ?? el?.querySelector<HTMLElement>(".modal-body input, .modal-body button, .modal-footer button");
     first?.focus();
+    const me = {};
+    open.push(me);
     const onKey = (e: KeyboardEvent) => {
+      if (open[open.length - 1] !== me) return;
       if (e.key === "Escape") {
         e.stopPropagation();
         e.preventDefault();
@@ -63,12 +70,14 @@ export function Modal({
     window.addEventListener("keydown", onKey, true);
     return () => {
       window.removeEventListener("keydown", onKey, true);
+      open.splice(open.indexOf(me), 1);
       before?.focus?.();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  return (
+  // On the page itself, so a dialog opened from inside another isn't clipped by it.
+  return createPortal(
     <div className="blanket" onPointerDown={(e) => dismissible && e.target === e.currentTarget && onClose()}>
       <div ref={ref} className={cx("modal", `modal-${size}`, className)} role={role} aria-modal="true" aria-label={typeof title === "string" ? title : undefined}>
         <div className="modal-header">
@@ -78,6 +87,7 @@ export function Modal({
         <div className="modal-body">{children}</div>
         {footer && <div className="modal-footer">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

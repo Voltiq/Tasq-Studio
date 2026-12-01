@@ -27,7 +27,7 @@ protected your PC": choose **More info › Run anyway**.
 - **Properties** of a process: its own CPU and memory graphs, command line, parent and children, user,
   threads, handles, memory breakdown, bytes read and written, and its network connections. Its
   **Modules** (every loaded DLL, with publisher) and **Handles** (the files, keys, pipes and processes it
-  holds open) are a tab away.
+  holds open) are a tab away; a handle that keeps a file locked can be closed from there, after a warning.
 - **Find in processes** (`Ctrl+Shift+F`): which app holds this file, folder, registry key or DLL? For when
   Windows says a file is open in another program.
 - **Performance graphs** for CPU (overall or per logical processor), memory (with its composition), every

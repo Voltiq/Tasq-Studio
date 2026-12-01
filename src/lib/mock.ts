@@ -286,6 +286,7 @@ export function installMockBackend() {
   let nextCb = 1;
   let channel: { id: number; index: number } | null = null;
   let findRun = 0;
+  const closedHandles = new Set<string>();
   let interval = 1000;
   let timer: number | undefined;
   let seq = 0;
@@ -522,7 +523,9 @@ export function installMockBackend() {
       const list = [
         ...named.map(([kind, name, x]) => ({ kind, name, pid: x?.pid ?? null, tid: x?.tid ?? null })),
         ...Array.from({ length: 64 }, (_, i) => ({ kind: unnamed[i % unnamed.length], name: "", pid: null, tid: null })),
-      ].map((h, i) => ({ ...h, value: 4 * (i + 1) + 0x40, access: 0x1f0003 }));
+      ]
+        .map((h, i) => ({ ...h, value: 4 * (i + 1) + 0x40, access: 0x1f0003 }))
+        .filter((h) => !closedHandles.has(`${pid}:${h.value}`));
       return { list, named: p.s.user !== "SYSTEM" };
     },
     find_in_processes: ({ query, onEvent }) => {
@@ -566,6 +569,14 @@ export function installMockBackend() {
       };
       window.setTimeout(step, 60);
       return new Promise((resolve) => window.setTimeout(resolve, 60 * (total / 6 + 2)));
+    },
+    close_handle: ({ pid, value, name }) => {
+      const p = procs.find((x) => x.s.pid === pid);
+      if (!p) throw "The process has already ended.";
+      if (p.s.critical) throw "Windows needs this process; closing its handles could stop Windows.";
+      if (!name) throw "Tasq Studio closes only handles it can name, so it can check what it is closing.";
+      if (closedHandles.has(`${pid}:${value}`)) throw "The handle is already closed.";
+      closedHandles.add(`${pid}:${value}`);
     },
     cancel_find: () => {
       findRun++;

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Copy, FolderOpen, RefreshCw, ShieldCheck } from "lucide-react";
+import { Copy, FolderOpen, RefreshCw, ShieldCheck, Unlink } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import * as api from "../lib/api";
 import * as f from "../lib/format";
@@ -9,6 +9,7 @@ import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
 import type { HandleInfo, HandleList, ModuleInfo } from "../lib/types";
 import { cx } from "../lib/utils";
+import { CloseHandleDialog, type CloseHandleRequest } from "./CloseHandleDialog";
 import { copyText } from "./PropertiesPanel";
 import { SearchBox } from "./SearchBox";
 import { Segmented } from "./SettingsDialog";
@@ -268,7 +269,12 @@ export function HandlesTab({
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState<string | null>(null);
   const [unnamed, setUnnamed] = useState(false);
-  const elevated = !!useStore().machine?.elevated;
+  const [closing, setClosing] = useState<CloseHandleRequest | null>(null);
+  const store = useStore();
+  const elevated = !!store.machine?.elevated;
+  const proc = store.procs.get(pid);
+  // Windows' own processes keep their handles; so does Tasq Studio.
+  const canClose = !!proc && proc.started === started && !proc.critical && pid > 4;
 
   const data = load.state === "done" ? load.data : { list: [], named: true };
   const hasName = (h: HandleInfo) => !!h.name || h.pid != null;
@@ -390,6 +396,23 @@ export function HandlesTab({
                       spacing="compact"
                       onClick={() => copyText(h.name, t("name"))}
                     />
+                    {canClose && (
+                      <IconButton
+                        icon={Unlink}
+                        label={t("Close handle…")}
+                        spacing="compact"
+                        onClick={() =>
+                          setClosing({
+                            pid,
+                            started,
+                            app: displayName(proc!),
+                            value: h.value,
+                            kind: h.kind,
+                            name: h.name,
+                          })
+                        }
+                      />
+                    )}
                   </span>
                 )}
               </li>
@@ -406,6 +429,16 @@ export function HandlesTab({
         </>
       ) : (
         <Status load={load} />
+      )}
+      {closing && (
+        <CloseHandleDialog
+          request={closing}
+          onClose={() => setClosing(null)}
+          onDone={() => {
+            setClosing(null);
+            again();
+          }}
+        />
       )}
     </div>
   );
