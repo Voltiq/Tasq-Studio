@@ -109,11 +109,11 @@ under 0.3 % of one core at the default 1 s refresh.
 - [x] `npm test` fails when a string has no translation
 
 ## v1.0 — Release
-- [ ] Public repository under Voltiq, MIT license
-- [ ] CI (tests, type check, release build) and a release workflow for `vX.Y.Z` tags: NSIS installer,
+- [x] Public repository under Voltiq, MIT license
+- [x] CI (tests, type check, release build) and a release workflow for `vX.Y.Z` tags: NSIS installer,
       signed update files and `latest.json`
-- [ ] Updates: daily quiet check at start, Settings › Updates on demand, signed, passive install, restart
-- [ ] README with download, features, building, releasing
+- [x] Updates: daily quiet check at start, Settings › Updates on demand, signed, passive install, restart
+- [x] README with download, features, building, releasing
 
 **Measured (v1.0 release build, 10-core laptop, window open on the Processes page, 1 s refresh, 60 s):**
 
