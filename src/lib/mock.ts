@@ -249,7 +249,7 @@ const STARTUP_CANDIDATES = [
 /** A pretend update for the browser preview (open it with ?update). */
 export function mockUpdate() {
   return {
-    version: "1.2.0",
+    version: "1.2.1",
     currentVersion: "1.1.0",
     body: "Tasq Studio tells you when a new version is out.\n\n### Added\n- **Update popup**: what's new, and one click to install.\n- Subtle animations on hover, click and drop.\n\n### Changed\n- Pages fade in when you switch.\n\n**Install:** download the installer below.",
     async downloadAndInstall(onEvent: (e: any) => void) {

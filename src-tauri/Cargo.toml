@@ -1,6 +1,6 @@
 [package]
 name = "tasq-studio"
-version = "1.2.0"
+version = "1.2.1"
 description = "Tasq Studio: a fast task manager and system monitor for Windows"
 license = "MIT"
 repository = "https://github.com/Voltiq/Tasq-Studio"

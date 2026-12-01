@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.2.1 — 2026-12-01
+
+Up-to-date building blocks under the hood; nothing changes in how you use Tasq Studio.
+
+### Changed
+- Updated the components Tasq Studio is built with: the Tauri framework, the icon set, the interface
+  toolchain (Vite 8, TypeScript 7) and the parts behind notifications and background sampling.
+- Icons come from the new major version of the icon set, so a few may look slightly different.
+- Releases are now published with the current version of Tauri's release tooling. Updates install the
+  same way as before.
+
 ## 1.2.0 — 2026-12-01
 
 Tasq Studio now tells you when a new version is out, and moves a little more smoothly.
