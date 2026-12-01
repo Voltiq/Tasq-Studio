@@ -63,4 +63,4 @@ jobs:
           releaseDraft: false
           prerelease: false
           # latest.json: what installed copies read to find this version.
-          includeUpdaterJson: true
+          uploadUpdaterJson: true
