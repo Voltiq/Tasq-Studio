@@ -26,7 +26,7 @@ protected your PC": choose **More info › Run anyway**.
   action checks the process's start time, so a reused PID is never hit; Windows' own processes ask twice.
 - **Properties** of a process: its own CPU and memory graphs, command line, parent and children, user,
   threads, handles, memory breakdown, bytes read and written, and its network connections. Its
-  **Modules** (every loaded DLL, with publisher) and **Handles** (the files, keys, pipes and processes it
+  **Modules** (every loaded DLL, with its verified publisher) and **Handles** (the files, keys, pipes and processes it
   holds open) are a tab away; a handle that keeps a file locked can be closed from there, after a warning.
 - **Find in processes** (`Ctrl+Shift+F`): which app holds this file, folder, registry key or DLL? For when
   Windows says a file is open in another program.
@@ -105,6 +105,7 @@ are counted (`cargo test --lib etw::tests::counts_traffic -- --ignored --nocaptu
 - `src-tauri/src/gpu.rs`: GPU engines per process and adapter (PDH), adapter names (DXGI)
 - `src-tauri/src/net.rs`, `etw.rs`, `conns.rs`: adapters, network per process (ETW), connections
 - `src-tauri/src/actions.rs`: end, suspend, priority, affinity, efficiency mode, run
+- `src-tauri/src/signature.rs`: who signed a file, as Windows verifies it
 - `src-tauri/src/inspect.rs`: a process's modules and handles, with handle names read off the main thread
 - `src-tauri/src/startup.rs`, `services.rs`, `users.rs`: the other pages
 - `src-tauri/src/history.rs`, `alerts.rs`, `tray.rs`: app history, alerts, notification area

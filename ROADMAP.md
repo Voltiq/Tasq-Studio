@@ -177,7 +177,18 @@ blocked pipes) takes 0.4 s, Explorer (7,500 handles) 0.17 s.
 time is refused, the right one closes it, the file can then be read, and a second close says it is
 already closed.
 
+## v1.6 — Module signatures
+- [x] Verified publisher of every module (`WinVerifyTrust`): the signature inside the file, or the Windows
+      catalog that lists its hash
+- [x] "Unverified" filter: unsigned, changed after signing, or signed with an untrusted certificate
+- [x] Checked 40 files at a time on four threads while the tab is open; remembered until a file's size or
+      time changes
+- [x] Offline: no revocation lookups; a missing intermediate certificate gives no verdict, not a warning
+
+**Measured (v1.6 release build, not elevated):** the largest process (416 modules) takes about 1 s the first
+time and 3 ms after that; all 1,355 files loaded on the PC take 2.2 s. All got a verdict: 94 unsigned, mostly
+.NET native images, and no false alarms.
+
 ## Later
-- [ ] Module signatures: verified publisher from the file's Authenticode signature
 - [ ] Per-thread view with stacks
 - [ ] Remote machine monitoring

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Copy, FolderOpen, RefreshCw, ShieldCheck, Unlink } from "lucide-react";
+import { Copy, FolderOpen, RefreshCw, ShieldAlert, ShieldCheck, ShieldX, Unlink } from "lucide-react";
 import { revealItemInDir } from "@tauri-apps/plugin-opener";
 import * as api from "../lib/api";
 import * as f from "../lib/format";
-import { t } from "../lib/i18n";
+import { t, te } from "../lib/i18n";
 import { displayName } from "../lib/processes";
 import { useStore } from "../lib/store";
 import { toast } from "../lib/toast";
-import type { HandleInfo, HandleList, ModuleInfo } from "../lib/types";
+import type { FileSignature, HandleInfo, HandleList, ModuleInfo } from "../lib/types";
 import { cx } from "../lib/utils";
 import { CloseHandleDialog, type CloseHandleRequest } from "./CloseHandleDialog";
 import { copyText } from "./PropertiesPanel";
@@ -108,7 +108,77 @@ function More({ shown, total }: { shown: number; total: number }) {
   );
 }
 
-const isMicrosoft = (m: ModuleInfo) => /^microsoft/i.test(m.company);
+type Signatures = Map<string, FileSignature>;
+
+/** Files checked per call: few enough that closing the tab soon stops the work. */
+const BATCH = 40;
+
+/** Who signed each module, filled in a batch at a time while the tab is open. */
+function useSignatures(modules: ModuleInfo[]): [Signatures, boolean] {
+  const [found, setFound] = useState<Signatures>(new Map());
+  const [checking, setChecking] = useState(false);
+  useEffect(() => {
+    let live = true;
+    const paths = [...new Set(modules.map((m) => m.path))];
+    setFound(new Map());
+    setChecking(paths.length > 0);
+    void (async () => {
+      const all: Signatures = new Map();
+      try {
+        for (let i = 0; live && i < paths.length; i += BATCH) {
+          const part = paths.slice(i, i + BATCH);
+          const sigs = await api.fileSignatures(part);
+          part.forEach((p, n) => all.set(p, sigs[n]));
+          if (live) setFound(new Map(all));
+        }
+      } catch {
+        // The list is complete without them.
+      }
+      if (live) setChecking(false);
+    })();
+    return () => {
+      live = false;
+    };
+  }, [modules]);
+  return [found, checking];
+}
+
+/** By Microsoft, going by the file's own claim unless someone else signed it. */
+const isMicrosoft = (m: ModuleInfo, s?: FileSignature) =>
+  /^microsoft/i.test(m.company) && !(s?.status === "valid" && !s.microsoft);
+
+const isUnverified = (s?: FileSignature) =>
+  s?.status === "unsigned" || s?.status === "invalid";
+
+/** What the signature says, in words; empty while it isn't known. */
+function signatureText(s?: FileSignature) {
+  if (s?.status === "valid") return t("Signed by {0}", s.publisher);
+  if (s?.status === "unsigned") return t("Not signed");
+  if (s?.status === "invalid")
+    return t("Signature not valid: {0}", te(s.problem));
+  return "";
+}
+
+function SignatureIcon({ s }: { s?: FileSignature }) {
+  if (!s || s.status === "unknown") return <span className="signature" />;
+  const Icon =
+    s.status === "valid"
+      ? ShieldCheck
+      : s.status === "unsigned"
+        ? ShieldAlert
+        : ShieldX;
+  return (
+    <span
+      className={`signature is-${s.status}`}
+      role="img"
+      aria-label={signatureText(s)}
+    >
+      <Icon size={14} aria-hidden="true" />
+    </span>
+  );
+}
+
+const NO_MODULES: ModuleInfo[] = [];
 
 /** The DLLs (and the program itself) loaded into a process. */
 export function ModulesTab({ pid, started }: { pid: number; started: number }) {
@@ -117,10 +187,16 @@ export function ModulesTab({ pid, started }: { pid: number; started: number }) {
     `${pid}:${started}`,
   );
   const [query, setQuery] = useState("");
-  const [only, setOnly] = useState<"all" | "others">("all");
+  const [only, setOnly] = useState<"all" | "others" | "unverified">("all");
 
-  const all = load.state === "done" ? load.data : [];
-  const others = all.filter((m) => !isMicrosoft(m)).length;
+  const all = load.state === "done" ? load.data : NO_MODULES;
+  const [signatures, checking] = useSignatures(all);
+  const others = all.filter(
+    (m) => !isMicrosoft(m, signatures.get(m.path)),
+  ).length;
+  const unverified = all.filter((m) =>
+    isUnverified(signatures.get(m.path)),
+  ).length;
   const rows = useMemo(() => {
     const q = query.trim().toLowerCase();
     // The program first, then by name.
@@ -130,14 +206,18 @@ export function ModulesTab({ pid, started }: { pid: number; started: number }) {
       : [];
     return sorted.filter(
       (m) =>
-        (only === "all" || !isMicrosoft(m)) &&
+        (only === "all" ||
+          (only === "others"
+            ? !isMicrosoft(m, signatures.get(m.path))
+            : isUnverified(signatures.get(m.path)))) &&
         (!q ||
           m.name.toLowerCase().includes(q) ||
           m.path.toLowerCase().includes(q) ||
           m.description.toLowerCase().includes(q) ||
-          m.company.toLowerCase().includes(q)),
+          m.company.toLowerCase().includes(q) ||
+          signatures.get(m.path)?.publisher.toLowerCase().includes(q)),
     );
-  }, [all, query, only]);
+  }, [all, query, only, signatures]);
 
   return (
     <div className="inside">
@@ -166,6 +246,10 @@ export function ModulesTab({ pid, started }: { pid: number; started: number }) {
                   value: "others",
                   label: t("Not by Microsoft ({0})", f.num(others)),
                 },
+                {
+                  value: "unverified",
+                  label: t("Unverified ({0})", f.num(unverified)),
+                },
               ]}
               onChange={setOnly}
             />
@@ -175,13 +259,24 @@ export function ModulesTab({ pid, started }: { pid: number; started: number }) {
               <li
                 key={m.base + m.path}
                 className="inside-row"
-                title={`${m.path}\n${t("Loaded at {0}", hex(m.base))}`}
+                title={[
+                  m.path,
+                  t("Loaded at {0}", hex(m.base)),
+                  signatureText(signatures.get(m.path)),
+                ]
+                  .filter(Boolean)
+                  .join("\n")}
               >
+                <SignatureIcon s={signatures.get(m.path)} />
                 <div className="inside-row-text">
                   <b>{m.name}</b>
                   <span>
-                    {[m.description, m.company].filter(Boolean).join(" · ") ||
-                      m.path}
+                    {[
+                      m.description,
+                      signatures.get(m.path)?.publisher || m.company,
+                    ]
+                      .filter(Boolean)
+                      .join(" · ") || m.path}
                   </span>
                 </div>
                 <span className="inside-row-meta">{f.bytes(m.size)}</span>
@@ -206,7 +301,11 @@ export function ModulesTab({ pid, started }: { pid: number; started: number }) {
             <p className="inside-more">
               {query
                 ? t("No module matches “{0}”", query)
-                : t("Every module is by Microsoft.")}
+                : only === "others"
+                  ? t("Every module is by Microsoft.")
+                  : checking
+                    ? t("Checking signatures…")
+                    : t("No module is unsigned or has a bad signature.")}
             </p>
           )}
           <More shown={SHOWN} total={rows.length} />

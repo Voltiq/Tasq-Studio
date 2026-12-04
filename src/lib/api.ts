@@ -4,7 +4,7 @@ import { Channel, invoke } from "@tauri-apps/api/core";
 import { store } from "./store";
 import { setNetAvailable } from "./columns";
 import { currentLanguage, te } from "./i18n";
-import type { Connection, FindEvent, HandleList, Machine, ModuleInfo, Tick } from "./types";
+import type { Connection, FileSignature, FindEvent, HandleList, Machine, ModuleInfo, Tick } from "./types";
 
 let channel: Channel<Tick> | null = null;
 
@@ -26,6 +26,8 @@ export const sampleNow = () => invoke<void>("sample_now");
 
 export const processExtra = (pid: number) => invoke<{ commandLine: string | null }>("process_extra", { pid });
 export const processModules = (pid: number) => invoke<ModuleInfo[]>("process_modules", { pid });
+/** Who signed each file, in the same order. */
+export const fileSignatures = (paths: string[]) => invoke<FileSignature[]>("file_signatures", { paths });
 export const processHandles = (pid: number) => invoke<HandleList>("process_handles", { pid });
 /** Closes one handle inside a process, if it still is the `kind` pointing to `name` the list showed. */
 export const closeHandle = (pid: number, started: number, value: number, kind: string, name: string) =>

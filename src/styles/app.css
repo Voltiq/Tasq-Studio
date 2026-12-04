@@ -1141,6 +1141,25 @@ body {
   white-space: normal;
 }
 
+.signature {
+  display: inline-flex;
+  flex: none;
+  width: 14px;
+  color: var(--text-subtlest);
+}
+
+.signature.is-valid {
+  color: var(--text-success);
+}
+
+.signature.is-unsigned {
+  color: var(--text-warning);
+}
+
+.signature.is-invalid {
+  color: var(--text-danger);
+}
+
 .inside-row-meta {
   flex: none;
   color: var(--text-subtlest);

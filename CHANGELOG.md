@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.0 — 2026-12-04
+
+See who really made a module.
+
+### Added
+- **Signatures in the Modules tab**: each module shows whether Windows accepts its digital signature, and the
+  name of whoever signed it. Until now the publisher was only what the file says about itself, which anyone
+  can write.
+- **Unverified** filter: the modules that aren't signed, were changed after signing, or are signed with a
+  certificate Windows doesn't trust. Hover over a module to see which. Modules that .NET builds on your PC
+  (`*.ni.dll`) are never signed, so they are listed there too.
+- "Not by Microsoft" also lists modules that claim to be by Microsoft but are signed by someone else.
+
+Nothing is sent or downloaded for these checks, so a certificate that was revoked recently isn't noticed.
+
 ## 1.5.0 — 2026-12-01
 
 Free a locked file without ending the app.

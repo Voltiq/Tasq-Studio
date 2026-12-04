@@ -233,6 +233,17 @@ export interface ModuleInfo {
   company: string;
 }
 
+/** Who signed a file, as Windows verifies it. */
+export interface FileSignature {
+  status: "valid" | "unsigned" | "invalid" | "unknown";
+  /** The name on the certificate; only when valid. */
+  publisher: string;
+  /** Signed with Microsoft's own certificate. */
+  microsoft: boolean;
+  /** Why an invalid signature isn't accepted. */
+  problem: string;
+}
+
 /** One handle a process holds: a file, registry key, event, another process… */
 export interface HandleInfo {
   value: number;

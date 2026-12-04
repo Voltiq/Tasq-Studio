@@ -16,6 +16,7 @@ mod perf;
 mod procs;
 mod sampler;
 mod services;
+mod signature;
 mod startup;
 mod system;
 mod tray;
@@ -238,6 +239,12 @@ async fn connections(pid: Option<u32>) -> Vec<conns::Connection> {
 #[tauri::command]
 async fn process_modules(pid: u32) -> Result<Vec<inspect::Module>, String> {
     inspect::modules(pid)
+}
+
+/// Who signed each of these files, as Windows verifies it. Off the main thread.
+#[tauri::command]
+async fn file_signatures(paths: Vec<String>) -> Result<Vec<signature::Signature>, String> {
+    tauri::async_runtime::spawn_blocking(move || signature::check_all(&paths)).await.map_err(|e| e.to_string())
 }
 
 /// The handles a process holds, with what each points to. Off the main thread.
@@ -525,6 +532,7 @@ pub fn run() {
             sample_now,
             process_extra,
             process_modules,
+            file_signatures,
             process_handles,
             close_handle,
             find_in_processes,

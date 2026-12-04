@@ -492,6 +492,17 @@ export function installMockBackend() {
         company,
       }));
     },
+    file_signatures: async ({ paths }) => {
+      await new Promise((r) => window.setTimeout(r, 400));
+      const sig = { status: "valid", publisher: "", microsoft: false, problem: "" };
+      return (paths as string[]).map((p) => {
+        if (/logi_hook/i.test(p)) return { ...sig, status: "invalid", problem: "The file was changed after it was signed." };
+        if (/dxgi|rustc|cargo/i.test(p)) return { ...sig, status: "unsigned" };
+        if (/nvldumdx/i.test(p)) return { ...sig, publisher: "NVIDIA Corporation" };
+        if (/windows/i.test(p)) return { ...sig, publisher: "Microsoft Windows", microsoft: true };
+        return { ...sig, publisher: procs.find((x) => x.s.path === p)?.s.company || "Example Ltd" };
+      });
+    },
     process_handles: ({ pid }) => {
       const p = procs.find((x) => x.s.pid === pid);
       if (!p) throw "The process has already ended.";
