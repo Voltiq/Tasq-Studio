@@ -12,12 +12,13 @@ import { toast } from "../lib/toast";
 import { D, FLAG_SUSPENDED, type Connection, type Proc } from "../lib/types";
 import { Graph } from "./Graph";
 import { HandlesTab, ModulesTab } from "./InsideProcess";
+import { ThreadsTab } from "./ThreadsTab";
 import { ProcIcon } from "./ProcIcon";
 import { Button, IconButton } from "./ui/Button";
 
 const POINTS = 60;
 
-type Tab = "overview" | "modules" | "handles";
+type Tab = "overview" | "threads" | "modules" | "handles";
 
 export function copyText(text: string, what: string) {
   navigator.clipboard
@@ -170,6 +171,7 @@ export function PropertiesPanel({
 
   const tabs: [Tab, string][] = [
     ["overview", t("Overview")],
+    ["threads", t("Threads")],
     ["modules", t("Modules")],
     ["handles", t("Handles")],
   ];
@@ -210,6 +212,16 @@ export function PropertiesPanel({
           </button>
         ))}
       </div>
+      {tab === "threads" && (
+        <div
+          className="props-tabpanel"
+          role="tabpanel"
+          id="props-tabpanel"
+          aria-labelledby="props-tab-threads"
+        >
+          <ThreadsTab pid={shown.pid} started={shown.started} />
+        </div>
+      )}
       {tab === "modules" && (
         <div
           className="props-tabpanel"

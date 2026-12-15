@@ -17,15 +17,15 @@ import { Button, IconButton } from "./ui/Button";
 import { Spinner } from "./ui/Feedback";
 
 /** Rows drawn at once; the search narrows the rest. */
-const SHOWN = 300;
+export const SHOWN = 300;
 
 const hex = (n: number, width = 0) =>
   `0x${n.toString(16).toUpperCase().padStart(width, "0")}`;
 
 /** The one refusal that restarting as administrator fixes (from inspect.rs). */
-const NEED_ADMIN = "Restart Tasq Studio as administrator to look inside this process.";
+export const NEED_ADMIN = "Restart Tasq Studio as administrator to look inside this process.";
 
-type Load<T> =
+export type Load<T> =
   | { state: "loading" }
   | { state: "error"; message: string; needsAdmin: boolean }
   | { state: "done"; data: T };
@@ -55,7 +55,7 @@ function useRead<T>(
   return [load, () => setRound((r) => r + 1)];
 }
 
-function restartAsAdmin() {
+export function restartAsAdmin() {
   void api
     .relaunchAsAdmin()
     .catch((e) =>
@@ -68,7 +68,7 @@ function restartAsAdmin() {
 }
 
 /** Waiting, or why Windows said no (with the way out, when there is one). */
-function Status({ load }: { load: Load<unknown> }) {
+export function Status({ load }: { load: Load<unknown> }) {
   const elevated = !!useStore().machine?.elevated;
   if (load.state === "loading")
     return (
@@ -95,7 +95,7 @@ function Status({ load }: { load: Load<unknown> }) {
   return null;
 }
 
-function More({ shown, total }: { shown: number; total: number }) {
+export function More({ shown, total }: { shown: number; total: number }) {
   if (total <= shown) return null;
   return (
     <p className="inside-more">

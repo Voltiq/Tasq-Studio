@@ -189,6 +189,22 @@ already closed.
 time and 3 ms after that; all 1,355 files loaded on the PC take 2.2 s. All got a verdict: 94 unsigned, mostly
 .NET native images, and no false alarms.
 
+## v1.7 — Threads and stacks
+- [x] Threads tab: every thread from the process snapshot (state and wait reason in words, priority, start
+      time), its start function (`ThreadQuerySetWin32StartAddress`) and description, CPU per thread from
+      the time used between reads every 2 s
+- [x] Call stack of one thread on request: paused with `SuspendThread`, context read (64-bit, or the
+      32-bit context of a WOW64 app), walked with DbgHelp `StackWalk64`, resumed whatever happens
+- [x] Addresses named from each DLL's export table on disk; on x64 the file's function table decides
+      whether an address is inside the exported function, so an unexported function is never named after
+      the export before it. No symbol files, nothing downloaded
+- [x] A walk through code generated at run time (.NET, JavaScript) stops where it goes astray instead of
+      listing values that can't be code
+- [x] Refused, with the reason: kernel threads, Tasq Studio's own threads
+
+**Measured (release build, not elevated):** the thread lists of all 265 processes (3,895 threads) take
+1.7 s in all, 6 ms a process on average. Reading the stacks of a process busy on the CPU 520 times took
+at most 23 ms a stack, and the process kept running.
+
 ## Later
-- [ ] Per-thread view with stacks
 - [ ] Remote machine monitoring

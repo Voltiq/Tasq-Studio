@@ -28,6 +28,7 @@ protected your PC": choose **More info › Run anyway**.
   threads, handles, memory breakdown, bytes read and written, and its network connections. Its
   **Modules** (every loaded DLL, with its verified publisher) and **Handles** (the files, keys, pipes and processes it
   holds open) are a tab away; a handle that keeps a file locked can be closed from there, after a warning.
+  **Threads** shows what each thread is doing and its CPU; click one for its call stack.
 - **Find in processes** (`Ctrl+Shift+F`): which app holds this file, folder, registry key or DLL? For when
   Windows says a file is open in another program.
 - **Performance graphs** for CPU (overall or per logical processor), memory (with its composition), every
@@ -105,6 +106,7 @@ are counted (`cargo test --lib etw::tests::counts_traffic -- --ignored --nocaptu
 - `src-tauri/src/gpu.rs`: GPU engines per process and adapter (PDH), adapter names (DXGI)
 - `src-tauri/src/net.rs`, `etw.rs`, `conns.rs`: adapters, network per process (ETW), connections
 - `src-tauri/src/actions.rs`: end, suspend, priority, affinity, efficiency mode, run
+- `src-tauri/src/threads.rs`: a process's threads, and one thread's call stack
 - `src-tauri/src/signature.rs`: who signed a file, as Windows verifies it
 - `src-tauri/src/inspect.rs`: a process's modules and handles, with handle names read off the main thread
 - `src-tauri/src/startup.rs`, `services.rs`, `users.rs`: the other pages

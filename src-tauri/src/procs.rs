@@ -45,6 +45,13 @@ impl Default for Snapshotter {
 impl Snapshotter {
     #[cfg(windows)]
     pub fn take(&mut self) -> Result<Vec<RawProc>, String> {
+        let bytes = self.bytes()?;
+        Ok(unsafe { parse(bytes) })
+    }
+
+    /// What `SystemProcessInformation` returned: every process, each followed by its threads.
+    #[cfg(windows)]
+    pub fn bytes(&mut self) -> Result<&[u8], String> {
         loop {
             let mut needed = 0u32;
             let len = (self.buf.len() * 8) as u32;
@@ -60,8 +67,7 @@ impl Snapshotter {
             if status < 0 {
                 return Err(format!("Windows didn't list the processes (status {status:#x})"));
             }
-            let bytes = unsafe { std::slice::from_raw_parts(self.buf.as_ptr() as *const u8, self.buf.len() * 8) };
-            return Ok(unsafe { parse(bytes) });
+            return Ok(unsafe { std::slice::from_raw_parts(self.buf.as_ptr() as *const u8, self.buf.len() * 8) });
         }
     }
 

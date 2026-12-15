@@ -492,6 +492,51 @@ export function installMockBackend() {
         company,
       }));
     },
+    process_threads: ({ pid }) => {
+      const p = procs.find((x) => x.s.pid === pid);
+      if (!p) throw "The process has already ended.";
+      const exe = p.s.name;
+      const kinds: [string, string, string, number][] = [
+        ["", `${exe}!wWinMain+0x4A`, "Waiting", 0.4],
+        ["CrBrowserMain", `${exe}+0x1A2B30`, "Running", 3],
+        ["", "ntdll.dll+0x24D0E", "Waiting for work", 0],
+        ["", "ntdll.dll+0x24D0E", "Waiting for work", 0],
+        ["Chrome_IOThread", `${exe}+0x2F8C10`, "Waiting", 0.8],
+        ["", "combase.dll!CoInitializeEx+0x1F0", "Waiting for another process", 0],
+        ["", "ucrtbase.dll!_beginthreadex+0x60", "Sleeping", 0.05],
+        ["", "ntdll.dll+0x24D0E", "Waiting for a lock", 0],
+      ];
+      const now = Date.now();
+      const list = kinds.slice(0, Math.max(2, Math.min(kinds.length, 4 + (pid % 5)))).map(([name, start, state, busy], i) => ({
+        tid: pid * 4 + i * 4 + 8,
+        started: p.s.started + i * 1500,
+        cpuTime: Math.round((now / 1000) * busy * 1e5 + i * 3e6),
+        state,
+        waitReason: state === "Running" ? "" : state === "Waiting for work" ? "WrQueue" : state === "Sleeping" ? "DelayExecution" : "UserRequest",
+        priority: 8 + (i % 3),
+        basePriority: 8,
+        switches: 1000 * (i + 1),
+        start: p.s.user === "SYSTEM" ? "" : start,
+        name,
+      }));
+      return { list, named: p.s.user !== "SYSTEM" };
+    },
+    thread_stack: async ({ pid, tid }) => {
+      await new Promise((r) => window.setTimeout(r, 250));
+      const p = procs.find((x) => x.s.pid === pid);
+      if (!p) throw "The process has already ended.";
+      if (pid <= 4) throw "This thread runs in the Windows kernel; apps can't read its stack.";
+      if (p.s.user === "SYSTEM") throw "Restart Tasq Studio as administrator to look inside this process.";
+      const frames = [
+        "ntdll.dll!ZwWaitForMultipleObjects+0x14",
+        "KERNELBASE.dll!WaitForMultipleObjectsEx+0xF0",
+        tid % 8 === 0 ? `${p.s.name}+0x1A2C44` : "combase.dll!CoWaitForMultipleHandles+0xC4",
+        `${p.s.name}+0x2F8D02`,
+        "KERNEL32.DLL!BaseThreadInitThunk+0x17",
+        "ntdll.dll!RtlUserThreadStart+0x2C",
+      ];
+      return frames.map((text, i) => ({ address: 0x7ffc01000000 + i * 0x1234 + (tid % 97), text }));
+    },
     file_signatures: async ({ paths }) => {
       await new Promise((r) => window.setTimeout(r, 400));
       const sig = { status: "valid", publisher: "", microsoft: false, problem: "" };

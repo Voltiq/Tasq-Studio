@@ -19,6 +19,7 @@ mod services;
 mod signature;
 mod startup;
 mod system;
+mod threads;
 mod tray;
 mod users;
 mod wins;
@@ -239,6 +240,18 @@ async fn connections(pid: Option<u32>) -> Vec<conns::Connection> {
 #[tauri::command]
 async fn process_modules(pid: u32) -> Result<Vec<inspect::Module>, String> {
     inspect::modules(pid)
+}
+
+/// The threads of a process, with where each started. Off the main thread.
+#[tauri::command]
+async fn process_threads(pid: u32) -> Result<threads::Threads, String> {
+    threads::threads(pid)
+}
+
+/// One thread's call stack, read while it is paused for a moment. Off the main thread.
+#[tauri::command]
+async fn thread_stack(pid: u32, tid: u32) -> Result<Vec<threads::Frame>, String> {
+    threads::stack(pid, tid)
 }
 
 /// Who signed each of these files, as Windows verifies it. Off the main thread.
@@ -533,6 +546,8 @@ pub fn run() {
             process_extra,
             process_modules,
             file_signatures,
+            process_threads,
+            thread_stack,
             process_handles,
             close_handle,
             find_in_processes,

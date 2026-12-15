@@ -1141,6 +1141,71 @@ body {
   white-space: normal;
 }
 
+.inside-more.thread-count {
+  margin: 0;
+  text-align: start;
+}
+
+.thread {
+  border-radius: var(--r-sm);
+}
+
+.thread.is-open {
+  background: var(--wash);
+}
+
+.thread-row {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.thread-chevron {
+  flex: none;
+  color: var(--text-subtlest);
+  transition: transform var(--duration-xshort) var(--ease);
+}
+
+.thread.is-open .thread-chevron {
+  transform: rotate(90deg);
+}
+
+.thread-cpu {
+  min-width: 3rem;
+  text-align: end;
+}
+
+.thread-stack {
+  padding: 0 var(--space-100) var(--space-100) calc(var(--space-100) + 14px + var(--space-100));
+}
+
+.thread-stack .inside-status {
+  justify-content: flex-start;
+  padding: var(--space-100) 0;
+}
+
+.thread-frames {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text);
+  font-family: var(--font-code);
+  font-size: 0.75rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+
+.thread-stack-actions {
+  display: flex;
+  gap: var(--space-050);
+  margin-top: var(--space-050);
+}
+
 .signature {
   display: inline-flex;
   flex: none;

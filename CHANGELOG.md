@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.7.0 — 2026-12-15
+
+See what each thread of an app is doing.
+
+### Added
+- **Threads** tab in a process's properties: every thread, with the name the app gave it, the function it
+  started in, what it is doing (running, waiting for work, sleeping, waiting for another process…) and its
+  CPU, read every two seconds. The busiest come first.
+- Click a thread to see its **call stack**: the functions it is in right now, innermost first. Tasq Studio
+  pauses the thread for the moment it takes to read the stack (a few milliseconds at most), then lets it
+  go on. **Read again** reads it anew; **Copy stack** copies it as text. While a stack is open, the list
+  keeps its order so the stack doesn't move.
+- Functions are named from what each DLL exports, and only when the address really is in that function.
+  Anything else shows as an offset into its DLL, such as `ntdll.dll+0x24D0E`. Nothing is downloaded.
+
 ## 1.6.0 — 2026-12-04
 
 See who really made a module.

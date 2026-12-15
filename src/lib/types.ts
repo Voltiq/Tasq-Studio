@@ -233,6 +233,37 @@ export interface ModuleInfo {
   company: string;
 }
 
+/** One thread of a process. */
+export interface ThreadInfo {
+  tid: number;
+  started: number;
+  /** Kernel and user time, in 100 ns units. */
+  cpuTime: number;
+  /** In words: Running, Waiting, Sleeping… (translated on this side). */
+  state: string;
+  /** Windows' own name for why it waits (WrQueue…), or "". */
+  waitReason: string;
+  priority: number;
+  basePriority: number;
+  switches: number;
+  /** module!function+0x10, module+0x1234, or "" when it can't be read. */
+  start: string;
+  /** The name the app gave the thread, or "". */
+  name: string;
+}
+
+export interface ThreadList {
+  list: ThreadInfo[];
+  /** False when Windows hides where the threads start. */
+  named: boolean;
+}
+
+/** One function on a thread's call stack. */
+export interface StackFrame {
+  address: number;
+  text: string;
+}
+
 /** Who signed a file, as Windows verifies it. */
 export interface FileSignature {
   status: "valid" | "unsigned" | "invalid" | "unknown";
