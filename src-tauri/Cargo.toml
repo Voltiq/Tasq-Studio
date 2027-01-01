@@ -29,8 +29,8 @@ tauri-plugin-process = "2"
 
 [target.'cfg(windows)'.dependencies]
 # Windows notifications for alerts while the window is hidden.
-tauri-winrt-notification = "0.8"
-windows-sys = { version = "0.61", features = [
+tauri-winrt-notification = "0.9"
+windows-sys = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
